@@ -1,3 +1,4 @@
+import { isLocalWorkspace } from '@/integrations/supabase/client';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -145,10 +146,10 @@ const EnhancedMealSuggestionCard: React.FC<{
               {suggestion.ingredients.slice(0, 6).join(', ')}
               {suggestion.ingredients.length > 6 && ` +${suggestion.ingredients.length - 6} more`}
             </div>
-            <div className="text-xs text-blue-600 mt-2 flex items-center gap-1">
+            {!isLocalWorkspace && <div className="text-xs text-blue-600 mt-2 flex items-center gap-1">
               <MessageCircle className="w-3 h-3" />
               Ask AI Coach for cooking instructions
-            </div>
+            </div>}
           </div>
         )}
 
@@ -204,10 +205,10 @@ const GetMoreSuggestionsCard: React.FC<{
           )}
         </div>
         <h3 className="text-lg font-semibold text-gray-900 mb-2">
-          Get More AI Suggestions
+          More Meal Suggestions
         </h3>
         <p className="text-sm text-gray-600 mb-4">
-          Need more meal ideas? Let our AI suggest additional nutrient-targeted meals for your child.
+          See more recipes for this meal.
         </p>
         <Button
           onClick={onGetMoreSuggestions}
@@ -306,7 +307,7 @@ const SmartMealSuggestions: React.FC<SmartMealSuggestionsProps> = ({
             <div className={`flex items-center ${isMobile ? 'mt-0.5' : 'mt-1'}`}>
               <Sparkles className={`${isMobile ? 'w-2.5 h-2.5' : 'w-3 h-3'} text-yellow-500 mr-1`} />
               <span className={`${isMobile ? 'text-xs' : 'text-sm'} text-gray-600 font-normal`}>
-                {mealSuggestions.length} nutrient-targeted recommendations
+                {mealSuggestions.length} meal ideas
               </span>
             </div>
           </div>
@@ -316,7 +317,7 @@ const SmartMealSuggestions: React.FC<SmartMealSuggestionsProps> = ({
       <CardContent className="pt-0">
         <div className={`${isMobile ? 'mb-3 p-2' : 'mb-4 p-3'} bg-white/60 backdrop-blur-sm rounded-lg border border-orange-200`}>
           <p className={`${isMobile ? 'text-xs' : 'text-sm'} text-gray-700`}>
-            💡 These meals target nutrients your child needs. Ask AI Coach for cooking instructions!
+            {isLocalWorkspace ? 'Choose a recipe to start a meal log with its ingredients.' : 'Use a suggestion to start a meal log or ask the coach about preparation.'}
           </p>
         </div>
         

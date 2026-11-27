@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,34 +7,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { supabase } from '@/integrations/supabase/client';
+import { saveMeal, type StoredMeal } from '@/services/familyData';
+import type { FoodItem } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 
-interface FoodItem {
-  id?: string;
-  name: string;
-  quantity: number;
-  unit: string;
-  calories_per_unit: number;
-  protein_g?: number;
-  carbs_g?: number;
-  fat_g?: number;
-}
-
-interface Meal {
-  id: string;
-  child_id: string;
-  name: string;
-  meal_type: string;
-  date: string;
-  total_calories: number;
-  notes?: string;
-}
-
 interface EditMealFormProps {
-  meal: Meal;
-  onSave: (mealData: any) => void;
+  meal: StoredMeal;
+  onSave: () => void;
   onCancel: () => void;
 }
 
@@ -43,9 +23,10 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
     name: meal.name,
     meal_type: meal.meal_type,
     notes: meal.notes || '',
+    water_glasses: meal.water_glasses ?? 0,
   });
-  const [foodItems, setFoodItems] = useState<FoodItem[]>([]);
-  const [newFoodItem, setNewFoodItem] = useState<FoodItem>({
+  const [foodItems, setFoodItems] = useState<FoodItem[]>(meal.food_items);
+  const [newFoodItem, setNewFoodItem] = useState<Omit<FoodItem, 'id'>>({
     name: '',
     quantity: 1,
     unit: '100g',
@@ -57,23 +38,7 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
-  useEffect(() => {
-    fetchFoodItems();
-  }, [meal.id]);
-
-  const fetchFoodItems = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('food_items')
-        .select('*')
-        .eq('meal_id', meal.id);
-
-      if (error) throw error;
-      setFoodItems(data || []);
-    } catch (error) {
-      console.error('Error fetching food items:', error);
-    }
-  };
+  const [saving, setSaving] = useState(false);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -83,68 +48,13 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
     setNewFoodItem(prev => ({ ...prev, [field]: value }));
   };
 
-  const addFoodItem = async () => {
-    if (newFoodItem.name && newFoodItem.calories_per_unit > 0) {
-      try {
-        const { error } = await supabase
-          .from('food_items')
-          .insert([{ ...newFoodItem, meal_id: meal.id }]);
-
-        if (error) throw error;
-
-        toast({
-          title: "Success",
-          description: "Food item added successfully",
-        });
-
-        setNewFoodItem({
-          name: '',
-          quantity: 1,
-          unit: '100g',
-          calories_per_unit: 0,
-          protein_g: 0,
-          carbs_g: 0,
-          fat_g: 0,
-        });
-
-        fetchFoodItems();
-      } catch (error) {
-        console.error('Error adding food item:', error);
-        toast({
-          title: "Error",
-          description: "Failed to add food item",
-          variant: "destructive",
-        });
-      }
-    }
+  const addFoodItem = () => {
+    if (!newFoodItem.name.trim() || newFoodItem.quantity <= 0) return;
+    setFoodItems(current => [...current, { ...newFoodItem, id: crypto.randomUUID() }]);
+    setNewFoodItem({ name: '', quantity: 1, unit: '100g', calories_per_unit: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
   };
 
-  const removeFoodItem = async (itemId?: string, index?: number) => {
-    if (itemId) {
-      try {
-        const { error } = await supabase
-          .from('food_items')
-          .delete()
-          .eq('id', itemId);
-
-        if (error) throw error;
-
-        toast({
-          title: "Success",
-          description: "Food item removed successfully",
-        });
-
-        fetchFoodItems();
-      } catch (error) {
-        console.error('Error removing food item:', error);
-        toast({
-          title: "Error",
-          description: "Failed to remove food item",
-          variant: "destructive",
-        });
-      }
-    }
-  };
+  const removeFoodItem = (id: string) => setFoodItems(items => items.filter(item => item.id !== id));
 
   const calculateTotalCalories = () => {
     return foodItems.reduce((total, item) => total + (item.calories_per_unit * item.quantity), 0);
@@ -157,16 +67,16 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
       return;
     }
 
-    const mealData = {
-      child_id: meal.child_id,
-      name: formData.name,
-      meal_type: formData.meal_type,
-      date: meal.date,
-      total_calories: calculateTotalCalories(),
-      notes: formData.notes || null,
-    };
-
-    onSave(mealData);
+    setSaving(true);
+    try {
+      await saveMeal({ ...formData, child_id: meal.child_id, date: meal.date }, foodItems, meal.id);
+      toast({ title: 'Meal updated' });
+      onSave();
+    } catch (error) {
+      toast({ title: 'Unable to save meal', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -178,7 +88,7 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
             <Button
               variant="ghost"
               size="sm"
-              onClick={onCancel}
+              disabled={saving} onClick={onCancel}
               className="h-8 w-8 p-0 hover:bg-gray-100 rounded-full"
             >
               <X className="h-4 w-4" />
@@ -388,6 +298,12 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
               </Card>
             </div>
 
+            <div>
+              <Label htmlFor="water">Water (glasses)</Label>
+              <Input id="water" type="number" min="0" step="1" value={formData.water_glasses}
+                onChange={e => setFormData({ ...formData, water_glasses: Math.max(0, parseInt(e.target.value) || 0) })} />
+            </div>
+
             {/* Notes */}
             <div>
               <Label htmlFor="notes" className="text-sm sm:text-base font-semibold text-gray-700 mb-2 block">Notes (optional)</Label>
@@ -403,10 +319,10 @@ const EditMealForm = ({ meal, onSave, onCancel }: EditMealFormProps) => {
 
             {/* Actions */}
             <div className="flex space-x-3 pt-4">
-              <Button type="submit" className="flex-1 h-12 sm:h-14 text-sm sm:text-base bg-blue-600 hover:bg-blue-700 rounded-xl">
+              <Button disabled={saving || !foodItems.length} type="submit" className="flex-1 h-12 sm:h-14 text-sm sm:text-base bg-blue-600 hover:bg-blue-700 rounded-xl">
                 Update Meal
               </Button>
-              <Button type="button" variant="outline" onClick={onCancel} className="h-12 sm:h-14 text-sm sm:text-base rounded-xl border-2 border-gray-300">
+              <Button type="button" variant="outline" disabled={saving} onClick={onCancel} className="h-12 sm:h-14 text-sm sm:text-base rounded-xl border-2 border-gray-300">
                 Cancel
               </Button>
             </div>

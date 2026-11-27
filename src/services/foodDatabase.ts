@@ -1,16 +1,4 @@
-
-interface USDAFood {
-  fdcId: number;
-  description: string;
-  dataType: string;
-  foodNutrients: {
-    nutrientId: number;
-    nutrientName: string;
-    nutrientNumber: string;
-    unitName: string;
-    value: number;
-  }[];
-}
+import { isLocalWorkspace } from '@/integrations/supabase/client';
 
 export interface FoodSearchResult {
   id: string;
@@ -24,7 +12,7 @@ export interface FoodSearchResult {
 }
 
 // Import the USDA client
-import { searchUSDAFoods, type USDASearchResult } from './api/usdaClient';
+import { searchUSDAFoods } from './api/usdaClient';
 
 // Standard unit conversions to grams
 export const UNIT_CONVERSIONS = {
@@ -123,6 +111,8 @@ export const searchFoods = async (query: string): Promise<FoodSearchResult[]> =>
   );
 
   // Try USDA API via Edge Function (but don't wait too long)
+  if (isLocalWorkspace) return fallbackResults;
+
   let usdaResults: FoodSearchResult[] = [];
   try {
     const controller = new AbortController();
@@ -163,10 +153,10 @@ export const calculateNutritionForQuantity = (
   const factor = totalGrams / 100; // Convert from per-100g to actual amount
 
   return {
-    calories: Math.round(food.calories_per_100g * factor),
-    protein: Math.round(food.protein_per_100g * factor * 10) / 10,
-    carbs: Math.round(food.carbs_per_100g * factor * 10) / 10,
-    fat: Math.round(food.fat_per_100g * factor * 10) / 10
+    calories: +(food.calories_per_100g * factor).toFixed(4),
+    protein: +(food.protein_per_100g * factor).toFixed(4),
+    carbs: +(food.carbs_per_100g * factor).toFixed(4),
+    fat: +(food.fat_per_100g * factor).toFixed(4)
   };
 };
 

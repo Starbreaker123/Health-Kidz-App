@@ -1,3 +1,4 @@
+import { calculateAge as calendarAge } from './dateUtils';
 
 interface ChildData {
   birth_date: string;
@@ -55,18 +56,7 @@ const PROTEIN_RDA: Record<string, number> = {
   '14_18_female': 46
 };
 
-export const calculateAge = (birthDate: string): number => {
-  const today = new Date();
-  const birth = new Date(birthDate);
-  let age = today.getFullYear() - birth.getFullYear();
-  const monthDiff = today.getMonth() - birth.getMonth();
-  
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  
-  return Math.max(1, age); // Minimum age 1 for calculations
-};
+export const calculateAge = calendarAge;
 
 const getAverageWeight = (age: number, gender: string): number => {
   // CDC growth chart averages (50th percentile)
@@ -228,7 +218,7 @@ const getMicronutrients = (age: number, gender: string): {
 };
 
 export const calculateClinicalNutritionRecommendations = (child: ChildData): ClinicalNutritionRecommendations => {
-  const age = calculateAge(child.birth_date);
+  const age = Math.max(1, calculateAge(child.birth_date));
   const gender = child.gender || 'male';
   const weight = child.weight_kg || getAverageWeight(age, gender);
   const height = child.height_cm || getAverageHeight(age, gender);

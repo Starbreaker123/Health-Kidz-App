@@ -29,7 +29,7 @@ const MealsActions = ({
   onEditMeal,
 }: MealsActionsProps) => (
   <>
-    <AddMealForm
+    {showAddForm && <AddMealForm
       isOpen={showAddForm}
       childId={selectedChildId}
       date={selectedDate}
@@ -40,7 +40,7 @@ const MealsActions = ({
         setShowAddForm(false);
         setPrePopulatedMeal(null);
       }}
-    />
+    />}
     {editingMeal && (
       <EditMealForm
         meal={editingMeal}

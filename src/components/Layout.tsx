@@ -1,10 +1,10 @@
 
-import { ReactNode, useState } from 'react';
+import { ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Home, User, Utensils, TrendingUp, Bot, LogOut, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { isLocalWorkspace } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -14,18 +14,18 @@ interface LayoutProps {
   onTabChange: (tab: string) => void;
 }
 
-const Layout = ({ children, activeTab, onTabChange }: LayoutProps) => {
+const Layout = ({ children, onTabChange }: LayoutProps) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
   const handleSignOut = async () => {
     try {
-      await supabase.auth.signOut();
+      await signOut();
       navigate('/auth');
-    } catch (error) {
+    } catch {
       toast({
         title: "Error",
         description: "Failed to sign out",
@@ -39,7 +39,7 @@ const Layout = ({ children, activeTab, onTabChange }: LayoutProps) => {
     { id: 'children', label: 'Kids', icon: User, path: '/children', color: 'text-blue-600', bgColor: 'from-blue-50 to-cyan-50', activeColor: 'bg-blue-500' },
     { id: 'meals', label: 'Meals', icon: Utensils, path: '/meals', color: 'text-orange-600', bgColor: 'from-orange-50 to-yellow-50', activeColor: 'bg-orange-500' },
     { id: 'progress', label: 'Progress', icon: TrendingUp, path: '/progress', color: 'text-purple-600', bgColor: 'from-purple-50 to-pink-50', activeColor: 'bg-purple-500' },
-    { id: 'ai-coach', label: 'Coach', icon: Bot, path: '/ai-coach', color: 'text-pink-600', bgColor: 'from-pink-50 to-rose-50', activeColor: 'bg-pink-500' },
+    { id: 'ai-coach', label: isLocalWorkspace ? 'Learn' : 'Coach', icon: Bot, path: '/ai-coach', color: 'text-pink-600', bgColor: 'from-pink-50 to-rose-50', activeColor: 'bg-pink-500' },
   ];
 
   const handleNavigation = (path: string, id: string) => {
@@ -97,10 +97,11 @@ const Layout = ({ children, activeTab, onTabChange }: LayoutProps) => {
                 variant="outline"
                 size={isMobile ? "sm" : "sm"}
                 onClick={handleSignOut}
+                aria-label={isLocalWorkspace ? "Close workspace" : "Sign Out"}
                 className="flex items-center space-x-1 sm:space-x-2 hover:bg-red-50 hover:border-red-200 hover:text-red-600 transition-all shadow-sm min-w-[44px] min-h-[44px]"
               >
                 <LogOut className="w-4 h-4" />
-                {!isMobile && <span>Sign Out</span>}
+                {!isMobile && <span>{isLocalWorkspace ? 'Close workspace' : 'Sign Out'}</span>}
               </Button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { localDate } from '@/utils/dateUtils';
 import { useState } from 'react';
 import { X, Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -110,6 +111,7 @@ const EditChildForm = ({ child, onSave, onCancel }: EditChildFormProps) => {
               <Input
                 id="birth_date"
                 type="date"
+                max={localDate()}
                 value={formData.birth_date}
                 onChange={(e) => handleChange('birth_date', e.target.value)}
                 required

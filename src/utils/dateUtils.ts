@@ -1,7 +1,11 @@
+import { format, parseISO, subDays } from 'date-fns';
+
+export const localDate = (date = new Date()) => format(date, 'yyyy-MM-dd');
+export const daysBefore = (date: string, days: number) => localDate(subDays(parseISO(date), days));
 
 export const calculateAge = (birthDate: string): number => {
   const today = new Date();
-  const birth = new Date(birthDate);
+  const birth = parseISO(birthDate);
   let age = today.getFullYear() - birth.getFullYear();
   const monthDiff = today.getMonth() - birth.getMonth();
   
@@ -21,6 +25,6 @@ export const formatDate = (date: Date): string => {
 };
 
 export const isToday = (date: string): boolean => {
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDate();
   return date === today;
 };

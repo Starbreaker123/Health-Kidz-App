@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Search, Edit3, Droplets } from 'lucide-react';
+import { Plus, Search, Edit3 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,6 @@ import EditableFoodCard from './meal-form/EditableFoodCard';
 import NutrientSummary from './meal-form/NutrientSummary';
 import { useMealForm } from '@/hooks/useMealForm';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { getUnitLabel } from '@/services/foodDatabase';
 
 interface Child {
   id: string;
@@ -85,8 +84,10 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
     e.target.select();
   };
 
+  const invalidManualNutrition = [manualFood.calories_per_unit, manualFood.protein_g, manualFood.carbs_g, manualFood.fat_g]
+    .some(value => value < 0 || !Number.isFinite(value));
   const addManualFoodItem = () => {
-    if (!manualFood.name || manualFood.calories_per_unit <= 0) {
+    if (!manualFood.name.trim() || manualFood.quantity <= 0 || invalidManualNutrition) {
       return;
     }
     
@@ -123,7 +124,7 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
   };
 
   const canProceed = () => {
-    if (currentStep === 1) return mealData.name && mealData.meal_type;
+    if (currentStep === 1) return mealData.name.trim() && mealData.meal_type;
     if (currentStep === 2) return foodItems.length > 0;
     return true;
   };
@@ -140,19 +141,9 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
     await handleSave();
   };
 
-  // Reset wizard and transient inputs when dialog is opened without pre-populated data
-  if (isOpen && !prePopulatedData && (mealData.name || foodItems.length > 0 || currentStep !== 1)) {
-    setMealData({ name: '', meal_type: 'breakfast', notes: '', water_glasses: 0 });
-    setFoodItems([]);
-    setCurrentStep(1);
-    setFoodInputMode('search');
-    setSearchQuantity(1);
-    setSearchUnit('100g');
-  }
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className={`
+      <DialogContent aria-describedby={undefined} className={`
         ${isMobile 
           ? 'max-w-[95vw] max-h-[90vh] mx-4 my-4 rounded-2xl border-2 border-gray-200 shadow-2xl' 
           : 'max-w-2xl max-h-[85vh] mx-auto my-8 rounded-2xl border border-gray-200 shadow-xl'
@@ -256,6 +247,11 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
                 </div>
 
                 <div>
+                  <Label htmlFor="water">Water (glasses)</Label>
+                  <Input id="water" type="number" min="0" step="1" value={mealData.water_glasses}
+                    onChange={e => setMealData({ ...mealData, water_glasses: Math.max(0, parseInt(e.target.value) || 0) })} />
+                </div>
+                <div>
                   <Label htmlFor="notes" className="text-sm sm:text-base font-semibold text-gray-700 mb-2 block">
                     Notes (optional)
                   </Label>
@@ -318,11 +314,11 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
                       <Input
                         type="number"
                         value={searchQuantity}
-                        onChange={(e) => setSearchQuantity(Math.max(1, parseFloat(e.target.value) || 1))}
+                        onChange={(e) => setSearchQuantity(Math.max(0, parseFloat(e.target.value) || 0))}
                         onFocus={handleQuantityFocus}
                         className="h-10 sm:h-12 text-sm sm:text-base rounded-lg border-2 border-gray-200 text-center font-semibold"
-                        min="1"
-                        step="1"
+                        min="0.01"
+                        step="0.01"
                         placeholder="Enter quantity"
                       />
                     </div>
@@ -375,11 +371,11 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
                         <Input
                           type="number"
                           value={manualFood.quantity}
-                          onChange={(e) => setManualFood({ ...manualFood, quantity: Math.max(1, parseFloat(e.target.value) || 1) })}
+                          onChange={(e) => setManualFood({ ...manualFood, quantity: Math.max(0, parseFloat(e.target.value) || 0) })}
                           onFocus={handleQuantityFocus}
                           className="h-10 sm:h-12 text-sm sm:text-base rounded-lg border-2 border-gray-200"
-                          min="1"
-                          step="1"
+                          min="0.01"
+                          step="0.01"
                           placeholder="Enter quantity"
                           required
                         />
@@ -451,7 +447,7 @@ const AddMealForm = ({ isOpen, childId, date, prePopulatedData, selectedChild, o
                     
                     <Button 
                       onClick={addManualFoodItem}
-                      disabled={!manualFood.name || manualFood.calories_per_unit <= 0 || manualFood.quantity <= 0}
+                      disabled={!manualFood.name.trim() || invalidManualNutrition || manualFood.quantity <= 0}
                       className="w-full h-10 sm:h-12 text-sm sm:text-base bg-green-600 hover:bg-green-700 rounded-lg font-semibold"
                     >
                       <Plus className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />

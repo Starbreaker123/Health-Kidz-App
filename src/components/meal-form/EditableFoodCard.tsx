@@ -1,3 +1,4 @@
+import { getGramsForUnit } from '@/services/foodDatabase';
 
 import React, { useState } from 'react';
 import { Trash2, Edit3, Check, X } from 'lucide-react';
@@ -36,6 +37,13 @@ const EditableFoodCard: React.FC<EditableFoodCardProps> = ({ item, onUpdate, onR
   const totalFat = Math.round((item.fat_g || 0) * item.quantity * 10) / 10;
 
   const handleSave = () => {
+    if (!(editValues.quantity > 0)) return;
+    if (item.unit !== editValues.unit) {
+      const factor = getGramsForUnit(editValues.unit) / getGramsForUnit(item.unit);
+      for (const field of ['calories_per_unit', 'protein_g', 'carbs_g', 'fat_g'] as const) {
+        onUpdate(item.id, field, (item[field] || 0) * factor);
+      }
+    }
     onUpdate(item.id, 'quantity', editValues.quantity);
     onUpdate(item.id, 'unit', editValues.unit);
     setIsEditing(false);
@@ -81,7 +89,7 @@ const EditableFoodCard: React.FC<EditableFoodCardProps> = ({ item, onUpdate, onR
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleSave}
+                disabled={editValues.quantity <= 0} onClick={handleSave}
                 className="h-8 w-8 p-0 text-gray-500 hover:text-green-600"
               >
                 <Check className="w-4 h-4" />
@@ -119,6 +127,7 @@ const EditableFoodCard: React.FC<EditableFoodCardProps> = ({ item, onUpdate, onR
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="serving">serving</SelectItem>
                 <SelectItem value="100g">100g (standard)</SelectItem>
                 <SelectItem value="cup">cup</SelectItem>
                 <SelectItem value="piece">piece</SelectItem>

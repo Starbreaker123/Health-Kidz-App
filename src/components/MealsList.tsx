@@ -2,15 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Edit, Trash2, Utensils, Plus } from 'lucide-react';
 
-interface Meal {
-  id: string;
-  child_id: string;
-  name: string;
-  meal_type: string;
-  date: string;
-  total_calories: number;
-  notes?: string;
-}
+import type { StoredMeal as Meal } from '@/services/familyData';
 
 interface FoodItem {
   id: string;
@@ -78,6 +70,7 @@ const MealsList = ({ meals, foodItems, onEditMeal, onDeleteMeal, onAddFirstMeal 
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label={`Edit ${meal.name}`}
                   onClick={() => onEditMeal(meal)}
                   className="min-h-[44px] min-w-[44px] text-base"
                 >
@@ -86,6 +79,7 @@ const MealsList = ({ meals, foodItems, onEditMeal, onDeleteMeal, onAddFirstMeal 
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label={`Delete ${meal.name}`}
                   onClick={() => onDeleteMeal(meal.id)}
                   className="min-h-[44px] min-w-[44px] text-base text-red-600 hover:text-red-700"
                 >
@@ -102,7 +96,7 @@ const MealsList = ({ meals, foodItems, onEditMeal, onDeleteMeal, onAddFirstMeal 
                   {foodItems[meal.id].map((item) => (
                     <div key={item.id} className="flex justify-between items-center text-sm bg-gray-50 p-2 rounded">
                       <span>{item.name}</span>
-                      <span className="text-gray-600">{item.quantity} {item.unit} • {item.calories_per_unit * item.quantity} cal</span>
+                      <span className="text-gray-600">{item.quantity} {item.unit} • {Math.round(item.calories_per_unit * item.quantity)} cal</span>
                     </div>
                   ))}
                 </div>

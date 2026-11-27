@@ -1,11 +1,14 @@
-import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, User, Users, Heart, Baby, Weight, Ruler, Target } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { calculateAge } from '@/utils/dateUtils';
+import { parseISO } from 'date-fns';
+import { useState } from 'react';
+import { Plus, Edit, Trash2, User, Users, Baby, Weight, Ruler, Target } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Child } from '@/types';
 import { logger } from '@/lib/logger';
-import { supabase } from '@/integrations/supabase/client';
+import { saveChild, deleteChild } from '@/services/familyData';
+import { useChildrenData } from '@/hooks/useChildrenData';
 import { useToast } from '@/hooks/use-toast';
 import AddChildForm from '@/components/AddChildForm';
 import EditChildForm from '@/components/EditChildForm';
@@ -16,49 +19,17 @@ import { calculateClinicalNutritionRecommendations } from '@/utils/clinicalNutri
 
 const Children = () => {
   const [activeTab, setActiveTab] = useState('children');
-  const [children, setChildren] = useState<Child[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingChild, setEditingChild] = useState<Child | null>(null);
   const [expandedChild, setExpandedChild] = useState<string | null>(null);
   const { user } = useAuth();
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (user) {
-      fetchChildren();
-    }
-  }, [user]);
-
-  const fetchChildren = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('children')
-        .select('*')
-        .eq('parent_id', user?.id)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setChildren(data || []);
-    } catch (error) {
-      logger.error('Error fetching children:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load children profiles",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { children, loading, error, refetch: fetchChildren } = useChildrenData(user);
 
   const handleAddChild = async (childData: Omit<Child, 'id'>) => {
     try {
-      const { error } = await supabase
-        .from('children')
-        .insert([{ ...childData, parent_id: user?.id }]);
-
-      if (error) throw error;
+      await saveChild({ ...childData, parent_id: user.id });
 
       toast({
         title: "Success",
@@ -81,12 +52,7 @@ const Children = () => {
     if (!editingChild) return;
 
     try {
-      const { error } = await supabase
-        .from('children')
-        .update(childData)
-        .eq('id', editingChild.id);
-
-      if (error) throw error;
+      await saveChild(childData, editingChild.id);
 
       toast({
         title: "Success",
@@ -109,12 +75,7 @@ const Children = () => {
     if (!confirm('Are you sure you want to delete this child profile?')) return;
 
     try {
-      const { error } = await supabase
-        .from('children')
-        .delete()
-        .eq('id', childId);
-
-      if (error) throw error;
+      await deleteChild(childId);
 
       toast({
         title: "Success",
@@ -132,19 +93,6 @@ const Children = () => {
     }
   };
 
-  const calculateAge = (birthDate: string) => {
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-      age--;
-    }
-    
-    return age;
-  };
-
   const getGenderColor = (gender?: string) => {
     switch (gender) {
       case 'female': return 'from-pink-400 to-red-400';
@@ -157,6 +105,11 @@ const Children = () => {
     setExpandedChild(expandedChild === childId ? null : childId);
   };
 
+  if (error) {
+    return <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+      <p role="alert">Could not load child profiles. <Button onClick={() => fetchChildren()}>Try again</Button></p>
+    </Layout>;
+  }
   if (loading) {
     return (
       <Layout activeTab={activeTab} onTabChange={setActiveTab}>
@@ -280,6 +233,7 @@ const Children = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-label={`Edit ${child.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             setEditingChild(child);
@@ -292,6 +246,7 @@ const Children = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-label={`Delete ${child.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteChild(child.id);
@@ -307,6 +262,7 @@ const Children = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-label={`Edit ${child.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             setEditingChild(child);
@@ -318,6 +274,7 @@ const Children = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-label={`Delete ${child.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeleteChild(child.id);
@@ -337,7 +294,7 @@ const Children = () => {
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
                                 <span className="text-gray-600">Birth Date:</span>
-                                <span className="font-medium">{new Date(child.birth_date).toLocaleDateString()}</span>
+                                <span className="font-medium">{parseISO(child.birth_date).toLocaleDateString()}</span>
                               </div>
                               {child.activity_level && (
                                 <div className="flex items-center justify-between">

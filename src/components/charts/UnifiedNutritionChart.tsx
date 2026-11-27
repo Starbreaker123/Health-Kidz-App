@@ -1,3 +1,4 @@
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,7 +10,6 @@ interface TrendData {
   protein: number;
   carbs: number;
   fat: number;
-  fiber: number;
 }
 
 interface MacroData {
@@ -30,33 +30,7 @@ const majorNutrientConfig = {
   calories: { color: '#3B82F6', label: 'Calories' },
   protein: { color: '#10B981', label: 'Protein (g)' },
   carbs: { color: '#F59E0B', label: 'Carbs (g)' },
-  fat: { color: '#EF4444', label: 'Fat (g)' },
-  fiber: { color: '#8B5CF6', label: 'Fiber (g)' }
-};
-
-const ChartErrorBoundary: React.FC<{ children: React.ReactNode; fallback?: React.ReactNode }> = ({ 
-  children, 
-  fallback = (
-    <div className="flex items-center justify-center h-64 text-gray-500">
-      <div className="text-center">
-        <BarChart3 className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-        <p className="text-sm">Chart temporarily unavailable</p>
-      </div>
-    </div>
-  ) 
-}) => {
-  const [hasError, setHasError] = useState(false);
-
-  if (hasError) {
-    return <>{fallback}</>;
-  }
-
-  try {
-    return <>{children}</>;
-  } catch (error) {
-    setHasError(true);
-    return <>{fallback}</>;
-  }
+  fat: { color: '#EF4444', label: 'Fat (g)' }
 };
 
 const UnifiedNutritionChart: React.FC<UnifiedNutritionChartProps> = ({
@@ -93,32 +67,19 @@ const UnifiedNutritionChart: React.FC<UnifiedNutritionChartProps> = ({
     );
   };
 
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <div className="bg-white p-3 border border-gray-200 rounded-lg shadow-lg">
-          <p className="font-medium">{data.name}</p>
-          <p className="text-sm text-gray-600">{data.value}g ({data.percentage}%)</p>
-        </div>
-      );
-    }
-    return null;
-  };
-
   const renderTrendChart = () => {
     if (!ChartComponents) return null;
     
     const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } = ChartComponents;
     
     return (
-      <ChartErrorBoundary>
+      <ErrorBoundary fallback={<p>Chart temporarily unavailable.</p>}>
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={trendData}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="date" />
             <YAxis />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip />
             <Legend />
             {selectedNutrients.map(nutrient => (
               <Line
@@ -132,7 +93,7 @@ const UnifiedNutritionChart: React.FC<UnifiedNutritionChartProps> = ({
             ))}
           </LineChart>
         </ResponsiveContainer>
-      </ChartErrorBoundary>
+      </ErrorBoundary>
     );
   };
 
@@ -142,27 +103,27 @@ const UnifiedNutritionChart: React.FC<UnifiedNutritionChartProps> = ({
     const { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } = ChartComponents;
     
     return (
-      <ChartErrorBoundary>
+      <ErrorBoundary fallback={<p>Chart temporarily unavailable.</p>}>
         <ResponsiveContainer width="100%" height={300}>
           <PieChart>
             <Pie
-              data={macroData}
+              data={macroData.map(macro => ({ ...macro, energy: macro.value * (macro.name === 'Fat' ? 9 : 4) }))}
               cx="50%"
               cy="50%"
               labelLine={false}
-              label={({ name, percentage }) => `${name}: ${percentage}%`}
+              label={({ name, percent }) => `${name}: ${Math.round(percent * 100)}%`}
               outerRadius={80}
               fill="#8884d8"
-              dataKey="value"
+              dataKey="energy"
             >
               {macroData.map((entry, index) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />
               ))}
             </Pie>
-            <Tooltip />
+            <Tooltip formatter={(energy: number) => `${Math.round(energy)} cal`} />
           </PieChart>
         </ResponsiveContainer>
-      </ChartErrorBoundary>
+      </ErrorBoundary>
     );
   };
 

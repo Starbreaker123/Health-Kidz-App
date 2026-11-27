@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { saveMeal } from '@/services/familyData';
 import { useToast } from '@/hooks/use-toast';
 import { FoodItem as FoodItemType } from '@/types';
 import { logger } from '@/lib/logger';
@@ -70,43 +70,7 @@ export const useMealForm = (
     setIsSaving(true);
     
     try {
-      const totalCalories = foodItems.reduce(
-        (total, item) => total + (item.calories_per_unit * item.quantity),
-        0
-      );
-
-      const { data: meal, error: mealError } = await supabase
-        .from('meals')
-        .insert({
-          child_id: childId,
-          name: mealData.name,
-          meal_type: mealData.meal_type,
-          date: date,
-          total_calories: Math.round(totalCalories),
-          notes: mealData.notes || null,
-          water_glasses: mealData.water_glasses || 0
-        })
-        .select()
-        .single();
-
-      if (mealError) throw mealError;
-
-      const foodItemsData = foodItems.map(item => ({
-        meal_id: meal.id,
-        name: item.name,
-        quantity: item.quantity,
-        unit: item.unit,
-        calories_per_unit: item.calories_per_unit,
-        protein_g: item.protein_g || 0,
-        carbs_g: item.carbs_g || 0,
-        fat_g: item.fat_g || 0
-      }));
-
-      const { error: foodError } = await supabase
-        .from('food_items')
-        .insert(foodItemsData);
-
-      if (foodError) throw foodError;
+      await saveMeal({ ...mealData, child_id: childId, date }, foodItems);
 
       toast({
         title: "Success",
@@ -118,7 +82,7 @@ export const useMealForm = (
       logger.error('Error saving meal:', error);
       toast({
         title: "Error",
-        description: "Failed to save meal. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to save meal. Please try again.",
         variant: "destructive",
       });
     } finally {

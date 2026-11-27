@@ -1,9 +1,9 @@
+import { localDate } from '@/utils/dateUtils';
 import { useState, useMemo } from 'react';
 import { analyzeNutrientGaps } from '@/services/spoonacularApi';
 import { useAdvancedAnalytics } from '@/hooks/useAdvancedAnalytics';
 import { useAdvancedInsights } from '@/hooks/useAdvancedInsights';
 import { useChildrenData } from '@/hooks/useChildrenData';
-import { useOptimizedDailyIntake } from '@/hooks/useOptimizedDailyIntake';
 import { useDailyIntake } from '@/hooks/useDailyIntake';
 import { calculateNutritionalGoals } from '@/utils/nutritionalGoalsCalculator';
 import { processMacroData } from '@/utils/macroDataProcessor';
@@ -27,7 +27,7 @@ const cleanupCache = () => {
 };
 
 export const useProgressData = (user: any) => {
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(localDate());
 
   const {
     children,
@@ -67,7 +67,7 @@ export const useProgressData = (user: any) => {
 
   // Optimized memoized calculations
   const nutritionalGoals = useMemo(() => 
-    calculateNutritionalGoals(selectedChild, dailyIntake), 
+    calculateNutritionalGoals(selectedChild, { calories: dailyIntake.total_calories, protein_g: dailyIntake.protein, carbs_g: dailyIntake.carbs, fat_g: dailyIntake.fat }),
     [selectedChild, dailyIntake]
   );
 

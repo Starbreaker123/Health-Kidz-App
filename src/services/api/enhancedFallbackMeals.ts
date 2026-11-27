@@ -1,9 +1,6 @@
 
 import type { MealSuggestion } from './mealSuggestionMapper';
 
-const generateRandomId = (prefix: string): string => {
-  return `${prefix}-${Math.random().toString(36).substr(2, 9)}`;
-};
 
 export const getEnhancedFallbackSuggestions = (
   mealType: string,
@@ -13,7 +10,7 @@ export const getEnhancedFallbackSuggestions = (
   const allMeals: { [key: string]: MealSuggestion[] } = {
     breakfast: [
       {
-        id: generateRandomId('fb'),
+        id: 'local-protein-rich-scrambled-eggs',
         name: 'Protein-Rich Scrambled Eggs',
         description: '280 cal | 8 min prep',
         ingredients: ['eggs', 'milk', 'cheese', 'spinach'],
@@ -28,7 +25,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 20
       },
       {
-        id: generateRandomId('fb'),
+        id: 'local-oatmeal-with-berries',
         name: 'Oatmeal with Berries',
         description: '220 cal | 5 min prep',
         ingredients: ['oats', 'milk', 'berries', 'honey'],
@@ -43,7 +40,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 6
       },
       {
-        id: generateRandomId('fb'),
+        id: 'local-whole-grain-toast-with-avocado',
         name: 'Whole Grain Toast with Avocado',
         description: '240 cal | 5 min prep',
         ingredients: ['whole grain bread', 'avocado', 'tomato', 'salt'],
@@ -58,7 +55,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 15
       },
       {
-        id: generateRandomId('fb'),
+        id: 'local-greek-yogurt-parfait',
         name: 'Greek Yogurt Parfait',
         description: '200 cal | 3 min prep',
         ingredients: ['greek yogurt', 'granola', 'honey', 'berries'],
@@ -73,7 +70,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 5
       },
       {
-        id: generateRandomId('fb'),
+        id: 'local-banana-pancakes',
         name: 'Banana Pancakes',
         description: '250 cal | 10 min prep',
         ingredients: ['banana', 'eggs', 'flour', 'milk'],
@@ -90,7 +87,7 @@ export const getEnhancedFallbackSuggestions = (
     ],
     lunch: [
       {
-        id: generateRandomId('fl'),
+        id: 'local-chicken-veggie-wrap',
         name: 'Chicken & Veggie Wrap',
         description: '380 cal | 10 min prep',
         ingredients: ['chicken breast', 'tortilla', 'lettuce', 'tomato', 'avocado'],
@@ -105,7 +102,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 15
       },
       {
-        id: generateRandomId('fl'),
+        id: 'local-turkey-and-cheese-sandwich',
         name: 'Turkey and Cheese Sandwich',
         description: '320 cal | 5 min prep',
         ingredients: ['turkey slices', 'cheese', 'bread', 'lettuce', 'mustard'],
@@ -120,7 +117,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 12
       },
       {
-        id: generateRandomId('fl'),
+        id: 'local-quinoa-salad-bowl',
         name: 'Quinoa Salad Bowl',
         description: '350 cal | 15 min prep',
         ingredients: ['quinoa', 'chickpeas', 'cucumber', 'tomato', 'olive oil'],
@@ -135,7 +132,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 12
       },
       {
-        id: generateRandomId('fl'),
+        id: 'local-tuna-salad',
         name: 'Tuna Salad',
         description: '290 cal | 8 min prep',
         ingredients: ['canned tuna', 'mixed greens', 'cherry tomatoes', 'olive oil'],
@@ -150,7 +147,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 18
       },
       {
-        id: generateRandomId('fl'),
+        id: 'local-veggie-quesadilla',
         name: 'Veggie Quesadilla',
         description: '300 cal | 12 min prep',
         ingredients: ['tortilla', 'cheese', 'bell peppers', 'onions', 'spinach'],
@@ -167,7 +164,7 @@ export const getEnhancedFallbackSuggestions = (
     ],
     dinner: [
       {
-        id: generateRandomId('fd'),
+        id: 'local-baked-salmon-with-rice',
         name: 'Baked Salmon with Rice',
         description: '420 cal | 25 min prep',
         ingredients: ['salmon fillet', 'brown rice', 'broccoli', 'olive oil'],
@@ -182,7 +179,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 18
       },
       {
-        id: generateRandomId('fd'),
+        id: 'local-spaghetti-with-meat-sauce',
         name: 'Spaghetti with Meat Sauce',
         description: '450 cal | 20 min prep',
         ingredients: ['pasta', 'ground beef', 'tomato sauce', 'onions', 'garlic'],
@@ -197,7 +194,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 12
       },
       {
-        id: generateRandomId('fd'),
+        id: 'local-grilled-chicken-with-sweet-potato',
         name: 'Grilled Chicken with Sweet Potato',
         description: '380 cal | 30 min prep',
         ingredients: ['chicken breast', 'sweet potato', 'green beans', 'herbs'],
@@ -212,7 +209,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 8
       },
       {
-        id: generateRandomId('fd'),
+        id: 'local-beef-stir-fry',
         name: 'Beef Stir Fry',
         description: '360 cal | 15 min prep',
         ingredients: ['beef strips', 'mixed vegetables', 'soy sauce', 'rice', 'ginger'],
@@ -227,7 +224,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 14
       },
       {
-        id: generateRandomId('fd'),
+        id: 'local-vegetable-curry-with-rice',
         name: 'Vegetable Curry with Rice',
         description: '320 cal | 25 min prep',
         ingredients: ['mixed vegetables', 'coconut milk', 'curry spices', 'rice'],
@@ -244,7 +241,7 @@ export const getEnhancedFallbackSuggestions = (
     ],
     snack: [
       {
-        id: generateRandomId('fs'),
+        id: 'local-apple-with-peanut-butter',
         name: 'Apple with Peanut Butter',
         description: '180 cal | 2 min prep',
         ingredients: ['apple', 'peanut butter'],
@@ -259,7 +256,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 12
       },
       {
-        id: generateRandomId('fs'),
+        id: 'local-mixed-nuts-and-dried-fruit',
         name: 'Mixed Nuts and Dried Fruit',
         description: '160 cal | 1 min prep',
         ingredients: ['almonds', 'walnuts', 'dried cranberries'],
@@ -274,7 +271,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 11
       },
       {
-        id: generateRandomId('fs'),
+        id: 'local-cheese-and-crackers',
         name: 'Cheese and Crackers',
         description: '140 cal | 2 min prep',
         ingredients: ['cheese slices', 'whole grain crackers'],
@@ -289,7 +286,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 8
       },
       {
-        id: generateRandomId('fs'),
+        id: 'local-banana-with-almond-butter',
         name: 'Banana with Almond Butter',
         description: '200 cal | 2 min prep',
         ingredients: ['banana', 'almond butter'],
@@ -304,7 +301,7 @@ export const getEnhancedFallbackSuggestions = (
         fat: 10
       },
       {
-        id: generateRandomId('fs'),
+        id: 'local-yogurt-with-granola',
         name: 'Yogurt with Granola',
         description: '150 cal | 2 min prep',
         ingredients: ['yogurt', 'granola', 'honey'],

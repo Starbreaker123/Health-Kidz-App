@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Target, Award } from 'lucide-react';
 
 interface WeeklyStat {
@@ -53,7 +53,7 @@ const WeeklyProgressSummary: React.FC<WeeklyProgressSummaryProps> = ({
                 {goalsAchieved}/{totalGoals}
               </p>
               <p className="text-xs text-green-600">
-                {Math.round((goalsAchieved / totalGoals) * 100)}% completion
+                {totalGoals ? Math.round((goalsAchieved / totalGoals) * 100) : 0}% completion
               </p>
             </div>
             <Target className="w-8 h-8 text-green-600" />
@@ -69,7 +69,7 @@ const WeeklyProgressSummary: React.FC<WeeklyProgressSummaryProps> = ({
               <p className="text-sm font-medium text-orange-700">Current Streak</p>
               <p className="text-2xl font-bold text-orange-800">{streak}</p>
               <p className="text-xs text-orange-600">
-                {streak > 0 ? 'days of good nutrition' : 'Start a new streak!'}
+                {streak > 0 ? 'consecutive days logged' : 'Start a new streak!'}
               </p>
             </div>
             <Award className="w-8 h-8 text-orange-600" />
@@ -97,7 +97,7 @@ const WeeklyProgressSummary: React.FC<WeeklyProgressSummaryProps> = ({
                   trendPercentage > 0 ? 'text-green-600' : 
                   trendPercentage < 0 ? 'text-red-600' : 'text-gray-500'
                 }`}>
-                  {trendPercentage > 0 ? '+' : ''}{trendPercentage.toFixed(1)}% vs last week
+                  {stat.previous > 0 ? `${trendPercentage > 0 ? '+' : ''}${trendPercentage.toFixed(1)}% vs last week` : 'No prior average'}
                 </span>
                 <span className="text-gray-500">
                   {progressPercentage.toFixed(0)}% of goal

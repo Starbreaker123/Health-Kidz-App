@@ -1,5 +1,20 @@
 # HealthKidz
 
+## Run on this computer
+
+Install Node.js 20.19+ or 22.12+, then run these commands in the project folder.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [HealthKidz on localhost](http://localhost:8080) and select **Open local workspace**. Add a child under **Kids** to start logging meals. Use the same browser profile and address each time. Profiles and meals persist in IndexedDB across restarts. Clearing site data removes them. Closing the workspace returns to the opening screen.
+
+On localhost, leaving both Supabase settings unset enables this single-family workspace. Food search, recipe suggestions, progress charts and the nutrition guides use local data. Personalized AI chat and external food and recipe services require a configured Supabase project. To use the hosted backend, apply the project migrations, set the two public Supabase settings in `.env.local`, and restart Vite.
+
+Run `npm run typecheck`, `npm run lint` and `npm run build` to check your checkout.
+
 ## Project Overview
 
 HealthKidz is an advanced, full-stack application built to help parents and guardians track, analyze, and improve their children's nutrition through AI-powered analytics, progress tracking, and educational tools. The platform is purpose-built for responsiveness, delightful UX on both mobile and desktop, and smooth integration with native mobile app capabilities via Capacitor.
@@ -302,7 +317,7 @@ Tip: After web changes, run `npx cap sync` (or `npx cap copy`) before rebuilding
 
 **1. Requirements**
 
-- Node.js 18+ (recommended 20+)
+- Node.js 20.19+ or 22.12+
 - npm 9+
 
 **2. Clone**
@@ -325,12 +340,12 @@ npm run dev
 ```
 Dev server runs at `http://localhost:8080` (see `vite.config.ts`). Use `npm run preview` to test the production build locally.
 
-**5. Environment & Secrets**
+**5. Optional hosted backend and secrets**
 
 - Frontend uses environment variables for Supabase:
   - `VITE_SUPABASE_URL`
   - `VITE_SUPABASE_ANON_KEY`
-  Create a `.env` file at the project root with these variables. In Vercel, add them in Project Settings → Environment Variables.
+  Create a `.env.local` file at the project root with these variables. In Vercel, add them in Project Settings → Environment Variables.
 
 Example `.env` (do not commit real values):
 

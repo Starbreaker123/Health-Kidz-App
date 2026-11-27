@@ -1,3 +1,4 @@
+import { isLocalWorkspace } from '@/integrations/supabase/client';
 
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,12 +27,14 @@ interface NutrientGap {
 }
 
 interface QuickActionsCardProps {
+  selectedDate: string;
   selectedChild: Child | undefined;
   nutrientGaps: NutrientGap[];
 }
 
 const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
   selectedChild,
+  selectedDate,
   nutrientGaps
 }) => {
   const isMobile = useIsMobile();
@@ -39,27 +42,28 @@ const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
 
   if (!selectedChild) return null;
 
+  const selection = { childId: selectedChild.id, date: selectedDate };
   const handleAICoach = () => {
     navigate('/ai-coach');
   };
 
   const handleMealSuggestions = () => {
-    navigate('/meals', { state: { openSuggestions: true } });
+    navigate('/meals#suggestions', { state: selection });
   };
 
   const handleAddMeal = () => {
-    navigate('/meals');
+    navigate('/meals?action=add', { state: selection });
   };
 
   const handleViewProgress = () => {
-    navigate('/enhanced-progress');
+    navigate('/progress-enhanced', { state: selection });
   };
 
   // Create functional quick actions based on actual data
   const quickActions = [
     {
-      title: 'Ask AI Coach',
-      description: `Get personalized nutrition advice for ${selectedChild.name}`,
+      title: isLocalWorkspace ? 'Nutrition guides' : 'Ask AI Coach',
+      description: isLocalWorkspace ? 'Browse nutrition articles' : `Get personalized nutrition advice for ${selectedChild.name}`,
       icon: Brain,
       gradient: 'bg-gradient-to-r from-purple-500 to-indigo-500',
       onClick: handleAICoach
@@ -112,10 +116,10 @@ const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
               <Brain className="w-6 h-6" />
               <div className="text-left flex-1">
                 <div className={`${isMobile ? 'text-sm' : 'text-base'} font-semibold`}>
-                  AI Nutrition Coach
+                  {isLocalWorkspace ? 'Nutrition guides' : 'AI Nutrition Coach'}
                 </div>
                 <div className={`${isMobile ? 'text-xs' : 'text-sm'} opacity-90`}>
-                  Get personalized advice
+                  {isLocalWorkspace ? 'Read articles' : 'Get personalized advice'}
                 </div>
               </div>
               <ArrowRight className="w-4 h-4" />
@@ -175,6 +179,8 @@ const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
             </div>
           </div>
         )}
+
+        <Button variant="outline" className="mt-4" onClick={handleViewProgress}>View detailed progress</Button>
 
         {/* Additional Quick Actions using the existing component */}
         {!isMobile && (

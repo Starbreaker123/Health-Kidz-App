@@ -212,7 +212,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      save_family_meal: {
+        Args: { meal_id_to_edit: string | null; meal_data: Json; foods: Json }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

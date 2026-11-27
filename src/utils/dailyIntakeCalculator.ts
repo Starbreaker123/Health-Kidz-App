@@ -5,19 +5,22 @@ export function calculateDailyIntakeFromMeals(meals: any[]): {
   carbs_g: number;
   fat_g: number;
   vegetables_servings: number;
+  water_glasses: number;
 } {
   const intake = {
     calories: 0,
     protein_g: 0,
     carbs_g: 0,
     fat_g: 0,
+    water_glasses: 0,
     vegetables_servings: 0
   };
 
   meals?.forEach(meal => {
+    intake.water_glasses += meal.water_glasses || 0;
     intake.calories += meal.total_calories || 0;
     meal.food_items?.forEach((item: any) => {
-      const quantity = item.quantity || 1;
+      const quantity = item.quantity ?? 1;
       intake.protein_g += (item.protein_g || 0) * quantity;
       intake.carbs_g += (item.carbs_g || 0) * quantity;
       intake.fat_g += (item.fat_g || 0) * quantity;

@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns';
 
 import React from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -61,11 +62,11 @@ const NutritionTrendChart: React.FC<NutritionTrendChartProps> = ({
               <XAxis 
                 dataKey="date" 
                 fontSize={12}
-                tickFormatter={(date) => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                tickFormatter={(date) => parseISO(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
               />
               <YAxis fontSize={12} />
               <Tooltip 
-                labelFormatter={(date) => new Date(date).toLocaleDateString()}
+                labelFormatter={(date) => parseISO(date).toLocaleDateString()}
                 contentStyle={{
                   backgroundColor: 'white',
                   border: '1px solid #e5e7eb',

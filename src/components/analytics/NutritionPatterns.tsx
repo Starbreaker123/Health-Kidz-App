@@ -1,31 +1,18 @@
 
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Clock, Utensils, Star, AlertCircle } from 'lucide-react';
+import { Clock, Utensils } from 'lucide-react';
 
 interface MealPattern {
   mealType: string;
   averageCalories: number;
   frequency: number; // days per week
-  qualityScore: number; // 0-100
   commonFoods: string[];
-  recommendations: string[];
 }
 
 interface EatingPattern {
-  bestPerformingTime: string;
-  consistencyScore: number; // 0-100
-  weekendVsWeekday: {
-    weekday: number;
-    weekend: number;
-    difference: number;
-  };
-  skipFrequency: {
-    breakfast: number;
-    lunch: number;
-    dinner: number;
-    snacks: number;
-  };
+  weekday: number | null;
+  weekend: number | null;
 }
 
 interface NutritionPatternsProps {
@@ -54,18 +41,6 @@ const NutritionPatterns: React.FC<NutritionPatternsProps> = ({
     }
   };
 
-  const getQualityColor = (score: number) => {
-    if (score >= 80) return 'text-green-600 bg-green-100';
-    if (score >= 60) return 'text-yellow-600 bg-yellow-100';
-    return 'text-red-600 bg-red-100';
-  };
-
-  const getConsistencyMessage = (score: number) => {
-    if (score >= 80) return 'Very consistent eating patterns';
-    if (score >= 60) return 'Moderately consistent patterns';
-    return 'Irregular eating patterns detected';
-  };
-
   return (
     <div className="space-y-6">
       {/* Meal Pattern Analysis */}
@@ -85,9 +60,6 @@ const NutritionPatterns: React.FC<NutritionPatternsProps> = ({
                   <h4 className="font-semibold text-gray-900 capitalize">{pattern.mealType}</h4>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-1 rounded-full ${getQualityColor(pattern.qualityScore)}`}>
-                    Quality: {pattern.qualityScore}/100
-                  </span>
                   <span className="text-sm text-gray-600">
                     {pattern.frequency}/7 days
                   </span>
@@ -115,14 +87,7 @@ const NutritionPatterns: React.FC<NutritionPatternsProps> = ({
                 </div>
               </div>
 
-              {pattern.recommendations.length > 0 && (
-                <div className="mt-3 p-2 bg-blue-50 rounded">
-                  <p className="text-xs font-medium text-blue-700 mb-1">Recommendations:</p>
-                  {pattern.recommendations.map((rec, index) => (
-                    <p key={index} className="text-xs text-blue-600">• {rec}</p>
-                  ))}
-                </div>
-              )}
+
             </div>
           ))}
         </CardContent>
@@ -137,80 +102,9 @@ const NutritionPatterns: React.FC<NutritionPatternsProps> = ({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Consistency Score */}
-          <div className="p-4 border rounded-lg">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="font-semibold text-gray-900">Meal Consistency</h4>
-              <div className="flex items-center gap-2">
-                <Star className="w-4 h-4 text-yellow-500" />
-                <span className="font-bold text-gray-900">{eatingPatterns.consistencyScore}/100</span>
-              </div>
-            </div>
-            <p className="text-sm text-gray-600 mb-3">{getConsistencyMessage(eatingPatterns.consistencyScore)}</p>
-            
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div 
-                className={`h-2 rounded-full ${
-                  eatingPatterns.consistencyScore >= 80 ? 'bg-green-500' :
-                  eatingPatterns.consistencyScore >= 60 ? 'bg-yellow-500' : 'bg-red-500'
-                }`}
-                style={{ width: `${eatingPatterns.consistencyScore}%` }}
-              ></div>
-            </div>
-          </div>
-
-          {/* Best Performing Time */}
-          <div className="p-4 border rounded-lg">
-            <h4 className="font-semibold text-gray-900 mb-2">Optimal Eating Time</h4>
-            <p className="text-sm text-gray-600 mb-2">
-              {selectedChild?.name || 'Your child'} tends to eat best during:
-            </p>
-            <span className="inline-block bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium">
-              {eatingPatterns.bestPerformingTime}
-            </span>
-          </div>
-
-          {/* Weekend vs Weekday */}
-          <div className="p-4 border rounded-lg">
-            <h4 className="font-semibold text-gray-900 mb-3">Weekend vs Weekday Patterns</h4>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="text-center">
-                <p className="text-sm text-gray-600">Weekday Average</p>
-                <p className="text-xl font-bold text-blue-600">{eatingPatterns.weekendVsWeekday.weekday} cal</p>
-              </div>
-              <div className="text-center">
-                <p className="text-sm text-gray-600">Weekend Average</p>
-                <p className="text-xl font-bold text-purple-600">{eatingPatterns.weekendVsWeekday.weekend} cal</p>
-              </div>
-            </div>
-            <div className="mt-2 text-center">
-              <span className={`text-sm ${
-                eatingPatterns.weekendVsWeekday.difference > 0 ? 'text-green-600' : 'text-red-600'
-              }`}>
-                {eatingPatterns.weekendVsWeekday.difference > 0 ? '+' : ''}{eatingPatterns.weekendVsWeekday.difference} cal difference
-              </span>
-            </div>
-          </div>
-
-          {/* Meal Skip Frequency */}
-          <div className="p-4 border rounded-lg">
-            <h4 className="font-semibold text-gray-900 mb-3">Meal Skip Analysis</h4>
-            <div className="space-y-2">
-              {Object.entries(eatingPatterns.skipFrequency).map(([meal, frequency]) => (
-                <div key={meal} className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600 capitalize">{meal}</span>
-                  <div className="flex items-center gap-2">
-                    {frequency > 2 && <AlertCircle className="w-4 h-4 text-yellow-500" />}
-                    <span className={`text-sm font-medium ${
-                      frequency > 2 ? 'text-yellow-600' : 'text-green-600'
-                    }`}>
-                      {frequency} skips/week
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p className="text-sm text-gray-600">Average calories on days with logged meals</p>
+          <p>Weekdays · {eatingPatterns.weekday ?? '—'} cal</p>
+          <p>Weekends · {eatingPatterns.weekend ?? '—'} cal</p>
         </CardContent>
       </Card>
     </div>

@@ -4,7 +4,8 @@ import { MessageCircle, Send, Bot, User, Book, AlertTriangle } from 'lucide-reac
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { listChildren } from '@/services/familyData';
+import { isLocalWorkspace, supabase } from '@/integrations/supabase/client';
 import Layout from '@/components/Layout';
 import EducationalContent from '@/components/EducationalContent';
 import { calculateAge } from '@/utils/dateUtils';
@@ -99,12 +100,7 @@ const EnhancedAICoach = () => {
 
   const fetchChildren = async () => {
     try {
-      const { data, error } = await supabase
-        .from('children')
-        .select('*')
-        .eq('parent_id', user?.id);
-
-      if (error) throw error;
+      const data = await listChildren(user.id);
       setChildren(data || []);
       if (data && data.length > 0) {
         setSelectedChildId(data[0].id);
@@ -266,6 +262,14 @@ Please try again in a moment, or check the Education section for detailed articl
   };
 
   const selectedChild = children.find(child => child.id === selectedChildId);
+
+  if (isLocalWorkspace) return (
+    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+      <h2 className="text-2xl font-bold mb-2">Nutrition education</h2>
+      <p className="mb-6">These guides are available locally. Personalized AI chat requires a connected service.</p>
+      <EducationalContent />
+    </Layout>
+  );
 
   return (
     <Layout activeTab={activeTab} onTabChange={setActiveTab}>

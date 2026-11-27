@@ -23,7 +23,7 @@ export const calculateNutritionalGoals = (
     { 
       nutrient: 'calories', 
       current: dailyIntake.calories || 0, 
-      target: recommendations.calories,
+      target: selectedChild.daily_calorie_goal || recommendations.calories,
       unit: 'cal', 
       displayName: 'Calories' 
     },

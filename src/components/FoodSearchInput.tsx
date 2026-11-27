@@ -37,39 +37,43 @@ const FoodSearchInput: React.FC<FoodSearchInputProps> = ({ onFoodSelect, quantit
   }, []);
 
   useEffect(() => {
+    let active = true;
     const searchDebounced = setTimeout(async () => {
       if (query.length >= 2) {
         setIsLoading(true);
         try {
           const searchResults = await searchFoods(query);
+          if (!active) return;
           setResults(searchResults);
           setShowResults(true);
         } catch (error) {
           console.error('Food search error:', error);
         } finally {
-          setIsLoading(false);
+          if (active) setIsLoading(false);
         }
       } else {
+        setIsLoading(false);
         setResults([]);
         setShowResults(false);
       }
     }, 300);
 
-    return () => clearTimeout(searchDebounced);
+    return () => { active = false; clearTimeout(searchDebounced); };
   }, [query]);
 
   const handleFoodSelect = (food: FoodSearchResult) => {
-    const nutrition = calculateNutritionForQuantity(food, quantity, unit);
+    if (!(quantity > 0)) return;
+    const nutrition = calculateNutritionForQuantity(food, 1, unit);
     
     onFoodSelect({
       name: food.name,
-      calories_per_unit: Math.round(nutrition.calories / quantity),
-      protein_g: nutrition.protein / quantity,
-      carbs_g: nutrition.carbs / quantity,
-      fat_g: nutrition.fat / quantity
+      calories_per_unit: nutrition.calories,
+      protein_g: nutrition.protein,
+      carbs_g: nutrition.carbs,
+      fat_g: nutrition.fat
     });
 
-    setQuery(food.name);
+    setQuery('');
     setShowResults(false);
   };
 

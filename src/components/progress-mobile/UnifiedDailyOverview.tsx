@@ -4,7 +4,6 @@ import { Badge } from '@/components/ui/badge';
 import { Target, Zap, Award } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import NutrientRing from '@/components/NutrientRing';
-import { calculateClinicalNutritionRecommendations } from '@/utils/clinicalNutritionCalculator';
 
 interface Child {
   id: string;
@@ -37,19 +36,9 @@ const UnifiedDailyOverview: React.FC<UnifiedDailyOverviewProps> = ({
 }) => {
   const isMobile = useIsMobile();
   if (!selectedChild) return null;
-  // Always use clinical recommendations for targets
-  const recommendations = calculateClinicalNutritionRecommendations(selectedChild);
-  // Map current values from nutritionalGoals
-  const getCurrent = (nutrient: string) => {
-    const found = nutritionalGoals.find(g => g.nutrient === nutrient);
-    return found ? found.current : 0;
-  };
-  const primaryNutrients = [
-    { key: 'calories', label: 'Calories', unit: 'cal', current: getCurrent('calories'), target: recommendations.calories },
-    { key: 'protein_g', label: 'Protein', unit: 'g', current: getCurrent('protein_g'), target: recommendations.protein_g },
-    { key: 'carbs_g', label: 'Carbs', unit: 'g', current: getCurrent('carbs_g'), target: recommendations.carbs_g },
-    { key: 'fat_g', label: 'Fat', unit: 'g', current: getCurrent('fat_g'), target: recommendations.fat_g }
-  ];
+  const primaryNutrients = nutritionalGoals.map(goal => ({
+    key: goal.nutrient, label: goal.displayName, unit: goal.unit, current: goal.current, target: goal.target,
+  }));
   const goalsAchieved = primaryNutrients.filter(goal => goal.current / goal.target >= 0.8).length;
   const achievementPercentage = primaryNutrients.length > 0 ? Math.round(goalsAchieved / primaryNutrients.length * 100) : 0;
 
@@ -60,7 +49,7 @@ const UnifiedDailyOverview: React.FC<UnifiedDailyOverviewProps> = ({
             <Target className={`${isMobile ? 'w-4 h-4' : 'w-5 h-5'} text-orange-600`} />
           </div>
           <span className="bg-gradient-to-r from-orange-600 to-green-600 bg-clip-text text-transparent font-bold">
-            Today's Nutrition Overview
+            Daily Nutrition Overview
           </span>
         </CardTitle>
       </CardHeader>
@@ -90,10 +79,10 @@ const UnifiedDailyOverview: React.FC<UnifiedDailyOverviewProps> = ({
               </span>
             </div>
             <div className={`${isMobile ? 'text-lg' : 'text-xl'} font-bold text-orange-600`}>
-              {Math.round(getCurrent('calories'))}
+              {Math.round(dailyIntake.calories)}
             </div>
             <span className={`${isMobile ? 'text-xs' : 'text-sm'} text-gray-500`}>
-              of {recommendations.calories}
+              of {nutritionalGoals.find(goal => goal.nutrient === 'calories')?.target ?? 0}
             </span>
           </div>
 

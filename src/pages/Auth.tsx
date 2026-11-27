@@ -1,6 +1,7 @@
+import { isLocalWorkspace, supabase } from '@/integrations/supabase/client';
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Heart, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,9 +18,11 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [signupSuccess, setSignupSuccess] = useState(false);
   
-  const { signIn, signUp } = useAuth();
+  const { user, openLocalWorkspace, signIn, signUp } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
+  const destination = from ? from.pathname + from.search + from.hash : '/';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +34,9 @@ const Auth = () => {
       if (isLogin) {
         ({ error } = await signIn(email, password));
       } else {
-        ({ error } = await signUp(email, password, fullName));
+        const result = await signUp(email, password, fullName);
+        if (result.data.session) return navigate(destination, { replace: true });
+        error = result.error;
       }
 
       if (error) {
@@ -42,7 +47,7 @@ const Auth = () => {
         });
       } else {
         if (isLogin) {
-          navigate('/');
+          navigate(destination);
         } else {
           setSignupSuccess(true);
           toast({
@@ -62,6 +67,8 @@ const Auth = () => {
     }
   };
 
+  if (user) return <Navigate to={destination} replace />;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -74,7 +81,17 @@ const Auth = () => {
           <p className="text-gray-600">Your child's nutrition companion</p>
         </div>
 
-        {signupSuccess ? (
+        {isLocalWorkspace ? (
+          <Card>
+            <CardHeader><CardTitle>Local workspace</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <p>Profiles and meals are saved in this browser on this computer. Anyone using this browser profile can open them.</p>
+              <Button className="w-full" onClick={openLocalWorkspace}>Open local workspace</Button>
+            </CardContent>
+          </Card>
+        ) : !supabase ? (
+          <Card><CardContent className="p-6">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, or open the app on localhost for a local workspace.</CardContent></Card>
+        ) : signupSuccess ? (
           <Card>
             <CardHeader>
               <CardTitle className="text-center text-green-600">
@@ -99,6 +116,7 @@ const Auth = () => {
               <Button
                 onClick={() => {
                   setSignupSuccess(false);
+                  setIsLogin(true);
                   setEmail('');
                   setPassword('');
                   setFullName('');
@@ -156,6 +174,7 @@ const Auth = () => {
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"
                   >

@@ -1,3 +1,5 @@
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { localDate } from '@/utils/dateUtils';
 import { useEffect, useMemo, useState } from 'react';
 import Layout from '@/components/Layout';
 import SmartMealSuggestions from '@/components/SmartMealSuggestions';
@@ -7,6 +9,8 @@ import MealsList from '@/components/MealsList';
 import { useMealsData } from '@/hooks/useMealsData';
 import { useMealSuggestions } from '@/hooks/useMealSuggestions';
 // Import MealSuggestion type from spoonacularApi since it's the primary service
+import type { StoredMeal } from '@/services/familyData';
+import { calculateDailyIntakeFromMeals } from '@/utils/dailyIntakeCalculator';
 import type { MealSuggestion } from '@/services/spoonacularApi';
 
 import MealsHeader from "@/components/meals/MealsHeader";
@@ -14,43 +18,51 @@ import MealsLoadingState from "@/components/meals/MealsLoadingState";
 import MealsEmptyState from "@/components/meals/MealsEmptyState";
 import MealsActions from "@/components/meals/MealsActions";
 
-interface Meal {
-  id: string;
-  child_id: string;
-  name: string;
-  meal_type: string;
-  date: string;
-  total_calories: number;
-  notes?: string;
-}
 
 const Meals = () => {
   const [activeTab, setActiveTab] = useState('meals');
-  const [selectedChildId, setSelectedChildId] = useState<string>('');
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const location = useLocation();
+  const [selectedChildId, setSelectedChildId] = useState<string>(location.state?.childId || '');
+  const [selectedDate, setSelectedDate] = useState<string>(() => location.state?.date || localDate());
+  const [params, setParams] = useSearchParams();
   const [showAddForm, setShowAddForm] = useState(false);
-  const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
+  const [editingMeal, setEditingMeal] = useState<StoredMeal | null>(null);
   const [prePopulatedMeal, setPrePopulatedMeal] = useState<any>(null);
 
-  const { children, meals, foodItems, loading, deleteMeal, refreshData } = useMealsData(selectedChildId, selectedDate);
+  const { children, meals, foodItems, loading, error, deleteMeal, refreshData } = useMealsData(selectedChildId, selectedDate);
   
   // Set first child as selected when children are loaded
   useEffect(() => {
-    if (children.length > 0 && !selectedChildId) {
+    if (children.length > 0 && !children.some(child => child.id === selectedChildId)) {
       setSelectedChildId(children[0].id);
     }
   }, [children, selectedChildId]);
 
+  useEffect(() => {
+    if (selectedChildId && params.get('action') === 'add') {
+      setShowAddForm(true);
+      const next = new URLSearchParams(params);
+      next.delete('action');
+      setParams(next, { replace: true });
+    }
+  }, [selectedChildId, params, setParams]);
+
+  useEffect(() => {
+    if (!loading && selectedChildId && location.hash === '#suggestions') {
+      document.getElementById('suggestions')?.scrollIntoView();
+    }
+  }, [loading, selectedChildId, location.hash]);
+
   const selectedChild = children.find(child => child.id === selectedChildId);
-  const { mealSuggestions, loading: suggestionsLoading, refreshSuggestions, getMoreSuggestions, deleteSuggestion } = useMealSuggestions(selectedChild, meals, foodItems);
+  const { mealSuggestions, loading: suggestionsLoading, refreshSuggestions, getMoreSuggestions, hasMore, deleteSuggestion } = useMealSuggestions(selectedChild);
 
   const handleMealSelect = (suggestion: MealSuggestion) => {
     // Calculate estimated calories per ingredient based on suggestion totals
     const ingredientCount = suggestion.ingredients.length;
-    const caloriesPerIngredient = ingredientCount > 0 ? Math.round(suggestion.calories / ingredientCount) : 0;
-    const proteinPerIngredient = ingredientCount > 0 ? Math.round((suggestion.protein / ingredientCount) * 10) / 10 : 0;
-    const carbsPerIngredient = ingredientCount > 0 ? Math.round((suggestion.carbs / ingredientCount) * 10) / 10 : 0;
-    const fatPerIngredient = ingredientCount > 0 ? Math.round((suggestion.fat / ingredientCount) * 10) / 10 : 0;
+    const caloriesPerIngredient = ingredientCount > 0 ? suggestion.calories / ingredientCount : 0;
+    const proteinPerIngredient = ingredientCount > 0 ? suggestion.protein / ingredientCount : 0;
+    const carbsPerIngredient = ingredientCount > 0 ? suggestion.carbs / ingredientCount : 0;
+    const fatPerIngredient = ingredientCount > 0 ? suggestion.fat / ingredientCount : 0;
 
     const prePopulated = {
       name: suggestion.name,
@@ -59,7 +71,7 @@ const Meals = () => {
       foodItems: suggestion.ingredients.map(ingredient => ({
         name: ingredient,
         quantity: 1,
-        unit: '100g',
+        unit: 'serving',
         calories_per_unit: caloriesPerIngredient,
         protein_g: proteinPerIngredient,
         carbs_g: carbsPerIngredient,
@@ -84,27 +96,14 @@ const Meals = () => {
     refreshSuggestions();
   };
 
-  const dailyGoal = selectedChild?.daily_calorie_goal || 0;
-  const totalCalories = useMemo(() => {
-    return meals.reduce((total, meal) => total + (meal.total_calories || 0), 0);
-  }, [meals]);
-  const aggregatedMacros = useMemo(() => {
-    let proteinTotal = 0;
-    let carbsTotal = 0;
-    let fatTotal = 0;
-    for (const items of Object.values(foodItems)) {
-      for (const item of items) {
-        proteinTotal += item.protein_g || 0;
-        carbsTotal += item.carbs_g || 0;
-        fatTotal += item.fat_g || 0;
-      }
-    }
-    return { protein_g: proteinTotal, carbs_g: carbsTotal, fat_g: fatTotal };
-  }, [foodItems]);
-  const goalProgress = dailyGoal > 0 ? (totalCalories / dailyGoal) * 100 : 0;
+  const dailyIntake = useMemo(() => calculateDailyIntakeFromMeals(meals), [meals]);
 
   if (loading) {
     return <MealsLoadingState activeTab={activeTab} setActiveTab={setActiveTab} />;
+  }
+
+  if (error) {
+    return <Layout activeTab={activeTab} onTabChange={setActiveTab}><p role="alert">Could not load your meals. Reload this page to try again.</p></Layout>;
   }
 
   if (children.length === 0) {
@@ -126,32 +125,25 @@ const Meals = () => {
           selectedChildId={selectedChildId}
           selectedDate={selectedDate}
           onChildChange={setSelectedChildId}
-          onDateChange={setSelectedDate}
+          onDateChange={date => setSelectedDate(date || localDate())}
         />
 
         {selectedChildId && (
           <DailySummary
             child={selectedChild}
-            dailyIntake={{
-              calories: totalCalories,
-              protein_g: aggregatedMacros.protein_g,
-              carbs_g: aggregatedMacros.carbs_g,
-              fat_g: aggregatedMacros.fat_g,
-              vegetables_servings: 0,
-              water_glasses: 0
-            }}
+            dailyIntake={dailyIntake}
           />
         )}
 
         {selectedChildId && (
-          <SmartMealSuggestions
+          <section id="suggestions" className="scroll-mt-20"><SmartMealSuggestions
             mealSuggestions={mealSuggestions}
             selectedChild={selectedChild}
             loading={suggestionsLoading}
             onMealSelect={handleMealSelect}
             onDeleteSuggestion={deleteSuggestion}
-            onGetMoreSuggestions={getMoreSuggestions}
-          />
+            onGetMoreSuggestions={hasMore ? getMoreSuggestions : undefined}
+          /></section>
         )}
 
         {selectedChildId && (

@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { BarChart3, TrendingUp } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import Layout from '@/components/Layout';
@@ -21,7 +21,7 @@ const EnhancedProgress = () => {
     setSelectedChildId,
     selectedDate,
     setSelectedDate,
-    loading,
+    loading, errors,
     selectedChild,
     nutritionalGoals,
     nutrientGaps,
@@ -48,6 +48,10 @@ const EnhancedProgress = () => {
         </div>
       </Layout>
     );
+  }
+
+  if (errors.children || errors.general || errors.dailyIntake) {
+    return <Layout activeTab={activeTab} onTabChange={setActiveTab}><p role="alert">Unable to load progress. Reload this page to try again.</p></Layout>;
   }
 
   if (children.length === 0) {

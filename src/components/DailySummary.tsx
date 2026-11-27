@@ -1,5 +1,4 @@
 import { Card, CardContent } from '@/components/ui/card';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { calculateClinicalNutritionRecommendations } from '@/utils/clinicalNutritionCalculator';
 
 interface Child {
@@ -26,7 +25,6 @@ interface DailySummaryProps {
 }
 
 const DailySummary: React.FC<DailySummaryProps> = ({ child, dailyIntake }) => {
-  const isMobile = useIsMobile();
   
   // Get nutrition goals from clinical calculator with fallback values
   const nutritionGoals = child ? calculateClinicalNutritionRecommendations(child) : {
@@ -41,11 +39,12 @@ const DailySummary: React.FC<DailySummaryProps> = ({ child, dailyIntake }) => {
     iron_mg: 10
   };
   
+  const calorieGoal = child?.daily_calorie_goal || nutritionGoals.calories;
   const progress = {
     calories: {
       current: Math.round(dailyIntake.calories),
-      target: nutritionGoals.calories,
-      percentage: Math.round((dailyIntake.calories / nutritionGoals.calories) * 100)
+      target: calorieGoal,
+      percentage: Math.round((dailyIntake.calories / calorieGoal) * 100)
     },
     protein: {
       current: Math.round(dailyIntake.protein_g),
@@ -127,6 +126,7 @@ const DailySummary: React.FC<DailySummaryProps> = ({ child, dailyIntake }) => {
           </div>
 
         </div>
+        <p className="text-sm text-gray-600">Water logged · {dailyIntake.water_glasses} glasses</p>
       </CardContent>
     </Card>
   );

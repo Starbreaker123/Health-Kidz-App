@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import Layout from '@/components/Layout';
 import { useEnhancedProgressData } from '@/hooks/useEnhancedProgressData';
-import { useIsMobile } from '@/hooks/use-mobile';
 import MobileProgressHeader from '@/components/progress-mobile/MobileProgressHeader';
 import MobileChildDateSelector from '@/components/progress-mobile/MobileChildDateSelector';
 import UnifiedDailyOverview from '@/components/progress-mobile/UnifiedDailyOverview';
@@ -15,7 +14,6 @@ import QuickActionsCard from '@/components/progress-mobile/QuickActionsCard';
 const MobileProgress = () => {
   const [activeTab, setActiveTab] = useState('progress');
   const { user } = useAuth();
-  const isMobile = useIsMobile();
 
   const {
     children,
@@ -28,18 +26,6 @@ const MobileProgress = () => {
     dailyIntake,
     nutritionalGoals,
     nutrientGaps,
-    enhancedNutritionHistory,
-    macroData,
-    weeklyStats,
-    goalsAchieved,
-    totalGoals,
-    streak,
-    advancedInsights,
-    weeklyComparisons,
-    monthlyComparisons,
-    mealPatterns,
-    eatingPatterns,
-    insights,
     errors,
     refetch
   } = useEnhancedProgressData(user);
@@ -73,6 +59,7 @@ const MobileProgress = () => {
               </p>
               <Button
                 onClick={() => {
+                  if (errors.general) refetch.history();
                   if (errors.children && refetch.children) {
                     refetch.children();
                   }
@@ -169,6 +156,7 @@ const MobileProgress = () => {
 
         {/* Quick Actions */}
         <QuickActionsCard
+          selectedDate={selectedDate}
           selectedChild={selectedChild}
           nutrientGaps={nutrientGaps}
         />

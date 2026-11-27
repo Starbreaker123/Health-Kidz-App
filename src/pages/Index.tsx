@@ -1,10 +1,13 @@
+import { isLocalWorkspace } from '@/integrations/supabase/client';
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Calendar, Users, Target, Award, Plus, Zap, Heart, Bot, Utensils } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
+import { listChildren, listMeals } from '@/services/familyData';
+import { calculateAge, localDate } from '@/utils/dateUtils';
 import Layout from '@/components/Layout';
 import EmptyState from '@/components/EmptyState';
 import QuickActions from '@/components/QuickActions';
@@ -23,154 +26,32 @@ interface Child {
   daily_calorie_goal?: number;
 }
 
-interface DailyIntake {
-  calories: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
-  vegetables_servings: number;
-}
-
 const Index = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [children, setChildren] = useState<Child[]>([]);
-  const [selectedChild, setSelectedChild] = useState<Child | null>(null);
-  const [dailyIntake, setDailyIntake] = useState<DailyIntake>({
-    calories: 0,
-    protein_g: 0,
-    carbs_g: 0,
-    fat_g: 0,
-    vegetables_servings: 0
-  });
-  const [daysSinceJoined, setDaysSinceJoined] = useState(0);
-  const [childrenLoading, setChildrenLoading] = useState(false);
-  
+  const [selectedId, setSelectedId] = useState('');
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
+  const today = localDate();
+  const family = useQuery({
+    queryKey: ['dashboard', user?.id, today], enabled: !!user,
+    queryFn: async () => {
+      const kids = await listChildren(user.id);
+      return Promise.all(kids.map(async child => ({
+        child, intake: calculateDailyIntakeFromMeals(await listMeals(child.id, today)),
+      })));
+    },
+  });
+  const records = family.data ?? [];
+  const children = records.map(record => record.child);
+  const selected = records.find(record => record.child.id === selectedId) ?? records[0];
+  const selectedChild = selected?.child;
+  const dailyIntake = selected?.intake ?? calculateDailyIntakeFromMeals([]);
+  const childrenLoading = family.isLoading;
+  const daysSinceJoined = user ? Math.max(0, Math.floor((Date.now() - Date.parse(user.created_at)) / 86400000)) : 0;
   useEffect(() => {
-    // Only redirect if user is null AND auth loading is complete
-    if (user === null && !authLoading) {
-      navigate('/auth');
-    }
+    if (!user && !authLoading) navigate('/auth', { replace: true });
   }, [user, authLoading, navigate]);
 
-  // Handle email verification redirects
-  useEffect(() => {
-    const code = searchParams.get('code');
-    if (code && !authLoading) {
-      // User has verification code, redirect to verification page
-      navigate('/verify');
-    }
-  }, [searchParams, authLoading, navigate]);
-
-  useEffect(() => {
-    if (user) {
-      setChildrenLoading(true);
-      fetchChildren();
-      calculateDaysSinceJoined();
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (selectedChild) {
-      fetchTodayIntake();
-    }
-  }, [selectedChild]);
-
-  const calculateDaysSinceJoined = () => {
-    if (user?.created_at) {
-      const joinDate = new Date(user.created_at);
-      const today = new Date();
-      const diffTime = Math.abs(today.getTime() - joinDate.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      setDaysSinceJoined(diffDays);
-    }
-  };
-
-  const fetchChildren = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('children')
-        .select('id, name, birth_date, gender, weight_kg, height_cm, activity_level, daily_calorie_goal')
-        .eq('parent_id', user?.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error fetching children:', error);
-        return;
-      }
-
-      setChildren(data || []);
-      if (data && data.length > 0) {
-        setSelectedChild(data[0]);
-      }
-    } catch (error) {
-      console.error('Error fetching children:', error);
-    } finally {
-      setChildrenLoading(false);
-    }
-  };
-
-  const fetchTodayIntake = async () => {
-    if (!selectedChild) return;
-    
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      
-      // Fetch meals for the selected child and date
-      const { data: meals, error: mealsError } = await supabase
-        .from('meals')
-        .select('id, total_calories')
-        .eq('child_id', selectedChild.id)
-        .eq('date', today);
-
-      if (mealsError) throw mealsError;
-
-      if (!meals || meals.length === 0) {
-        setDailyIntake({
-          calories: 0,
-          protein_g: 0,
-          carbs_g: 0,
-          fat_g: 0,
-          vegetables_servings: 0
-        });
-        return;
-      }
-
-      // Fetch food items for all meals
-      const mealIds = meals.map(meal => meal.id);
-      const { data: foodItems, error: foodItemsError } = await supabase
-        .from('food_items')
-        .select('meal_id, name, quantity, unit, calories_per_unit, protein_g, carbs_g, fat_g')
-        .in('meal_id', mealIds);
-
-      if (foodItemsError) throw foodItemsError;
-
-      // Attach food_items to each meal
-      const mealsWithItems = meals.map(meal => ({
-        ...meal,
-        food_items: foodItems?.filter(item => item.meal_id === meal.id) || []
-      }));
-
-      // Use the robust utility for calculation
-      const calculatedIntake = calculateDailyIntakeFromMeals(mealsWithItems);
-      setDailyIntake(calculatedIntake);
-    } catch (error) {
-      console.error('Error fetching daily intake:', error);
-    }
-  };
-  const calculateAge = (birthDate: string) => {
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    if (monthDiff < 0 || monthDiff === 0 && today.getDate() < birth.getDate()) {
-      age--;
-    }
-    return age;
-  };
   const getGenderColor = (gender?: string) => {
     switch (gender) {
       case 'female':
@@ -187,7 +68,7 @@ const Index = () => {
     if (!child) return { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
     const clinical = calculateClinicalNutritionRecommendations(child);
     return {
-      calories: clinical.calories,
+      calories: child.daily_calorie_goal || clinical.calories,
       protein_g: clinical.protein_g,
       carbs_g: clinical.carbs_g,
       fat_g: clinical.fat_g
@@ -220,10 +101,10 @@ const Index = () => {
     description: 'Add breakfast, lunch, dinner & snacks',
     icon: Calendar,
     gradient: 'nutri-gradient-orange',
-    onClick: () => navigate('/meals')
+    onClick: () => navigate('/meals?action=add', { state: { childId: selectedChild?.id } })
   }, {
-    title: 'Ask AI Coach',
-    description: 'Get personalized nutrition advice',
+    title: isLocalWorkspace ? 'Nutrition guides' : 'Ask AI Coach',
+    description: isLocalWorkspace ? 'Browse nutrition articles' : 'Get personalized nutrition advice',
     icon: Bot,
     gradient: 'nutri-gradient-purple',
     onClick: () => navigate('/ai-coach')
@@ -238,7 +119,7 @@ const Index = () => {
     description: 'Track nutrition achievements',
     icon: Target,
     gradient: 'nutri-gradient-green',
-    onClick: () => navigate('/progress')
+    onClick: () => navigate('/progress', { state: { childId: selectedChild?.id } })
   }];
   if (authLoading || childrenLoading) {
     return (
@@ -259,6 +140,7 @@ const Index = () => {
   if (!user) {
     return null; // Will redirect to auth
   }
+  if (family.error) return <Layout activeTab={activeTab} onTabChange={setActiveTab}><p role="alert">Could not load your family. <button onClick={() => family.refetch()}>Try again</button></p></Layout>;
   return <Layout activeTab={activeTab} onTabChange={setActiveTab}>
       <div className="space-y-6">
         {/* Welcome Hero Card */}
@@ -305,7 +187,7 @@ const Index = () => {
 
         {/* Enhanced Progress Rings with Real Data */}
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals')}>
+          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals', { state: { childId: selectedChild?.id } })}>
             <CardContent className="p-3 sm:p-4 lg:p-6 text-center">
               <NutrientRing value={progress.calories.current} max={progress.calories.target} color="#3b82f6" size={56} strokeWidth={6}>
                 <div>
@@ -319,7 +201,7 @@ const Index = () => {
             </CardContent>
           </Card>
 
-          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals')}>
+          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals', { state: { childId: selectedChild?.id } })}>
             <CardContent className="p-3 sm:p-4 lg:p-6 text-center">
               <NutrientRing value={progress.protein.current} max={progress.protein.target} color="#8b5cf6" size={56} strokeWidth={6}>
                 <div>
@@ -333,7 +215,7 @@ const Index = () => {
             </CardContent>
           </Card>
 
-          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals')}>
+          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals', { state: { childId: selectedChild?.id } })}>
             <CardContent className="p-3 sm:p-4 lg:p-6 text-center">
               <NutrientRing value={progress.vegetables.current} max={progress.vegetables.target} color="#10b981" size={56} strokeWidth={6}>
                 <div>
@@ -347,7 +229,7 @@ const Index = () => {
             </CardContent>
           </Card>
 
-          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals')}>
+          <Card className="nutri-card nutri-floating cursor-pointer hover:shadow-lg transition-all" onClick={() => navigate('/meals', { state: { childId: selectedChild?.id } })}>
             <CardContent className="p-3 sm:p-4 lg:p-6 text-center">
               <NutrientRing value={dailyIntake.carbs_g} max={nutritionGoals.carbs_g} color="#f59e0b" size={56} strokeWidth={6}>
                 <div>
@@ -384,14 +266,14 @@ const Index = () => {
           
           {children.length === 0 ? <EmptyState icon={Users} title="Welcome to HealthKidz!" description="Let's start by adding your first child's profile to track their nutrition journey and create healthy habits together." actionLabel="Add Your First Child" onAction={() => navigate('/children')} gradient="nutri-gradient-blue" /> : <div className="space-y-3">
               {children.map(child => {
-            const childCalories = child.id === selectedChild?.id ? dailyIntake.calories : 0;
+            const childCalories = records.find(record => record.child.id === child.id)?.intake.calories ?? 0;
             const childTarget = getNutritionGoals(child);
             const childProgress = childTarget.calories > 0 ? (childCalories / childTarget.calories * 100) : 0;
             return (
               <Card
                 key={child.id}
                 className={`nutri-card nutri-floating group hover:shadow-lg transition-all cursor-pointer ${child.id === selectedChild?.id ? 'ring-2 ring-green-400' : ''} rounded-2xl sm:rounded-3xl p-3 sm:p-4 lg:p-6 flex flex-col sm:flex-row items-center gap-3 sm:gap-4`}
-                onClick={() => setSelectedChild(child)}
+                onClick={() => setSelectedId(child.id)}
               >
                 {/* Avatar */}
                 <div className={`w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-r ${getGenderColor(child.gender)} rounded-full flex items-center justify-center shadow-md border-4 border-white border-opacity-60`}>

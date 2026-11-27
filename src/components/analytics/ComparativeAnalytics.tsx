@@ -150,7 +150,6 @@ const ComparativeAnalytics: React.FC<ComparativeAnalyticsProps> = ({
               <XAxis 
                 dataKey="period" 
                 fontSize={12}
-                tickFormatter={(value) => value.split(' ').pop() || value}
               />
               <YAxis fontSize={12} />
               <Tooltip 

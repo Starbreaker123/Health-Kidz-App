@@ -1,3 +1,4 @@
+import { localDate, daysBefore } from '@/utils/dateUtils';
 
 import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -51,8 +52,8 @@ export const useOptimizedNutritionData = (selectedChild: Child | undefined, days
     setError(null);
 
     try {
-      const endDate = new Date().toISOString().split('T')[0];
-      const startDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const endDate = localDate();
+      const startDate = daysBefore(endDate, days - 1);
 
       // Fixed query with explicit relationship specification
       const { data: mealsWithItems, error: mealsError } = await supabase

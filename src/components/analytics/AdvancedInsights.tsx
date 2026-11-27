@@ -9,9 +9,7 @@ interface AdvancedInsight {
   category: 'nutrition' | 'growth' | 'behavior' | 'goals';
   title: string;
   description: string;
-  confidence: number; // 0-100
-  impact: 'high' | 'medium' | 'low';
-  actionable: boolean;
+  actionable?: boolean;
   suggestions?: string[];
   dataPoints?: { label: string; value: number; trend: 'up' | 'down' | 'stable' }[];
 }
@@ -39,7 +37,7 @@ const AdvancedInsights: React.FC<AdvancedInsightsProps> = ({ insights, selectedC
     }
   };
 
-  const getInsightStyle = (type: string, impact: string) => {
+  const getInsightStyle = (type: string) => {
     const baseStyle = "border-l-4 ";
     let colorStyle = "";
     
@@ -66,23 +64,8 @@ const AdvancedInsights: React.FC<AdvancedInsightsProps> = ({ insights, selectedC
     return baseStyle + colorStyle;
   };
 
-  const getConfidenceColor = (confidence: number) => {
-    if (confidence >= 80) return 'text-green-600 bg-green-100';
-    if (confidence >= 60) return 'text-yellow-600 bg-yellow-100';
-    return 'text-red-600 bg-red-100';
-  };
-
-  // Sort insights by impact and confidence
-  const sortedInsights = insights.sort((a, b) => {
-    const impactOrder = { high: 0, medium: 1, low: 2 };
-    if (impactOrder[a.impact] !== impactOrder[b.impact]) {
-      return impactOrder[a.impact] - impactOrder[b.impact];
-    }
-    return b.confidence - a.confidence;
-  });
-
   // Group insights by category
-  const groupedInsights = sortedInsights.reduce((acc, insight) => {
+  const groupedInsights = insights.reduce((acc, insight) => {
     if (!acc[insight.category]) {
       acc[insight.category] = [];
     }
@@ -102,7 +85,7 @@ const AdvancedInsights: React.FC<AdvancedInsightsProps> = ({ insights, selectedC
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Lightbulb className="w-5 h-5 text-blue-500" />
-          AI-Powered Insights for {selectedChild?.name || 'Your Child'}
+          Meal Log Insights for {selectedChild?.name || 'Your Child'}
         </CardTitle>
         <p className="text-sm text-gray-600">
           Advanced analytics and personalized recommendations based on nutrition patterns
@@ -124,7 +107,7 @@ const AdvancedInsights: React.FC<AdvancedInsightsProps> = ({ insights, selectedC
               {categoryInsights.map((insight) => (
                 <div
                   key={insight.id}
-                  className={`p-4 rounded-lg ${getInsightStyle(insight.type, insight.impact)}`}
+                  className={`p-4 rounded-lg ${getInsightStyle(insight.type)}`}
                 >
                   <div className="flex items-start gap-3">
                     {getInsightIcon(insight.type)}
@@ -133,18 +116,7 @@ const AdvancedInsights: React.FC<AdvancedInsightsProps> = ({ insights, selectedC
                         <h5 className="font-medium text-gray-900">
                           {insight.title}
                         </h5>
-                        <div className="flex items-center gap-2">
-                          <span className={`text-xs px-2 py-1 rounded-full ${getConfidenceColor(insight.confidence)}`}>
-                            {insight.confidence}% confidence
-                          </span>
-                          <span className={`text-xs px-2 py-1 rounded-full ${
-                            insight.impact === 'high' ? 'bg-red-100 text-red-700' :
-                            insight.impact === 'medium' ? 'bg-yellow-100 text-yellow-700' :
-                            'bg-gray-100 text-gray-700'
-                          }`}>
-                            {insight.impact} impact
-                          </span>
-                        </div>
+
                       </div>
                       
                       <p className="text-sm text-gray-700 mb-3">
