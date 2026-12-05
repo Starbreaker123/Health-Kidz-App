@@ -1,1 +1,11 @@
 project_id = "ocmldfhbflwjtuncfiek"
+
+[auth]
+site_url = "https://healthkidz.vercel.app/"
+
+[auth.email]
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Confirm your HealthKidz email"
+content_path = "./supabase/templates/confirmation.html"
