@@ -8,3 +8,16 @@ export const isLocalWorkspace = loopback && !url && !key;
 export const supabase = url && key && URL.canParse(url) && /^https?:\/\//i.test(url)
   ? createClient<Database>(url, key, { auth: { flowType: 'pkce' } })
   : null;
+
+// Recovery must update the account identified by the email link, even when a
+// different family already has a session in this browser.
+export function createRecoveryAuth() {
+  return createClient<Database>(url, key, {
+    auth: {
+      storageKey: 'healthkidz-password-recovery',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  }).auth;
+}

@@ -39,13 +39,13 @@ function useAuthState() {
       sessionStorage.removeItem(localSessionKey);
       setUser(null);
     } else {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
     }
   }
 
   const signIn = async (email: string, password: string) => {
-    const result = await supabase.auth.signInWithPassword({ email, password });
+    const result = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     if (!result.error && !result.data.user?.email_confirmed_at) {
       await supabase.auth.signOut({ scope: 'local' });
       return {
@@ -57,10 +57,10 @@ function useAuthState() {
   };
   const signUp = async (email: string, password: string, fullName: string) => {
     const result = await supabase.auth.signUp({
-      email, password,
+      email: email.trim().toLowerCase(), password,
       options: {
         emailRedirectTo: new URL('/verify', import.meta.env.VITE_APP_URL || window.location.origin).href,
-        data: { full_name: fullName },
+        data: { full_name: fullName.trim() },
       },
     });
     if (result.data.session && !result.data.user?.email_confirmed_at) {

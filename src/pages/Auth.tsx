@@ -1,213 +1,147 @@
-import { isLocalWorkspace, supabase } from '@/integrations/supabase/client';
-
-import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Heart, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
-import { useToast } from '@/hooks/use-toast';
+import { isLocalWorkspace, supabase } from '@/integrations/supabase/client';
+import { authMessage } from '@/services/authMessages';
 
-const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
+const titles = {
+  login: 'Sign in', signup: 'Create an account', forgot: 'Reset your password',
+  confirm: 'Check your email', recoveryRequested: 'Check your email', resend: 'Request a confirmation email',
+};
+type Screen = keyof typeof titles;
+
+export default function Auth() {
+  const { user, loading, openLocalWorkspace, signIn, signUp } = useAuth();
+  const location = useLocation();
+  const entry = new URLSearchParams(location.search).get('mode');
+  const [screen, setScreen] = useState<Screen>(entry === 'forgot' || entry === 'resend' ? entry : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [signupSuccess, setSignupSuccess] = useState(false);
-  
-  const { user, openLocalWorkspace, signIn, signUp } = useAuth();
-  const { toast } = useToast();
-  const navigate = useNavigate();
-  const from = useLocation().state?.from;
+  const [name, setName] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const pending = useRef(false);
+  const from = location.state?.from;
   const destination = from ? from.pathname + from.search + from.hash : '/';
+  const receipt = screen === 'confirm' || screen === 'recoveryRequested';
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  function show(next: Screen) {
+    setScreen(next);
+    setError('');
+    setNotice('');
+    setPassword('');
+    setVisible(false);
+  }
 
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    const address = email.trim().toLowerCase();
+    setEmail(address);
     try {
-      let error;
-      
-      if (isLogin) {
-        ({ error } = await signIn(email, password));
-      } else {
-        const result = await signUp(email, password, fullName);
-        if (result.data.session) return navigate(destination, { replace: true });
-        error = result.error;
-      }
-
-      if (error) {
-        toast({
-          title: "Error",
-          description: error.message,
-          variant: "destructive",
-        });
-      } else {
-        if (isLogin) {
-          navigate(destination);
-        } else {
-          setSignupSuccess(true);
-          toast({
-            title: "Account created!",
-            description: "Please check your email to verify your account.",
-          });
+      if (screen === 'login') {
+        const { error } = await signIn(address, password);
+        if (error?.code === 'email_not_confirmed') {
+          show('confirm');
+          setNotice(authMessage(error));
+        } else if (error) throw error;
+      } else if (screen === 'signup') {
+        if (!name.trim()) {
+          setError('Enter your name.');
+          return;
         }
+        const { data, error } = await signUp(address, password, name);
+        // Supabase may mask an existing account with a successful signup response.
+        if (error && !['user_already_exists', 'email_exists'].includes(error.code)) throw error;
+        if (data.session) return;
+        show('confirm');
+      } else if (screen === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(address);
+        if (error && error.code !== 'user_not_found') throw error;
+        show('recoveryRequested');
+      } else if (screen === 'confirm' || screen === 'resend') {
+        const { error } = await supabase.auth.resend({
+          type: 'signup', email: address,
+          options: { emailRedirectTo: new URL('/verify', import.meta.env.VITE_APP_URL || window.location.origin).href },
+        });
+        if (error && error.code !== 'user_not_found') throw error;
+        show('confirm');
+        setNotice('Confirmation email requested.');
       }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "An unexpected error occurred",
-        variant: "destructive",
-      });
+    } catch (failure) {
+      setError(authMessage(failure ?? {}));
     } finally {
-      setLoading(false);
+      pending.current = false;
+      setBusy(false);
     }
-  };
+  }
 
-  if (user) return <Navigate to={destination} replace />;
+  if (loading) return <main className="p-8 text-center" role="status">Checking your session…</main>;
+  if (user && (screen === 'login' || screen === 'signup')) return <Navigate to={destination} replace />;
 
+  const action = (label: string, next: Screen) => (
+    <Button variant="link" type="button" disabled={busy} onClick={() => show(next)}>{label}</Button>
+  );
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="bg-gradient-to-r from-green-500 to-blue-500 p-3 rounded-xl w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-            <Heart className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">HealthKidz</h1>
-          <p className="text-gray-600">Your child's nutrition companion</p>
+    <main className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md space-y-6">
+        <div className="flex items-center justify-center gap-2">
+          <Heart aria-hidden className="text-green-600" />
+          <h1 className="text-3xl font-bold">HealthKidz</h1>
         </div>
-
-        {isLocalWorkspace ? (
-          <Card>
-            <CardHeader><CardTitle>Local workspace</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
+        <Card>
+          <CardHeader><CardTitle>{isLocalWorkspace ? 'Local workspace' : titles[screen]}</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            {isLocalWorkspace ? <>
               <p>Profiles and meals are saved in this browser on this computer. Anyone using this browser profile can open them.</p>
               <Button className="w-full" onClick={openLocalWorkspace}>Open local workspace</Button>
-            </CardContent>
-          </Card>
-        ) : !supabase ? (
-          <Card><CardContent className="p-6">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, or open the app on localhost for a local workspace.</CardContent></Card>
-        ) : signupSuccess ? (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-center text-green-600">
-                Check Your Email
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-center space-y-4">
-              <div className="bg-green-50 p-4 rounded-lg">
-                <Mail className="w-12 h-12 text-green-500 mx-auto mb-3" />
-                <h3 className="font-semibold text-green-800 mb-2">
-                  Verification Email Sent!
-                </h3>
-                <p className="text-green-700 text-sm">
-                  We've sent a verification link to <strong>{email}</strong>
-                </p>
-              </div>
-              <div className="text-sm text-gray-600 space-y-2">
-                <p>Please check your email and click the verification link to activate your account.</p>
-                <p>After verification, you'll be redirected to our app where you can log in.</p>
-                <p>If you don't see the email, check your spam folder.</p>
-              </div>
-              <Button
-                onClick={() => {
-                  setSignupSuccess(false);
-                  setIsLogin(true);
-                  setEmail('');
-                  setPassword('');
-                  setFullName('');
-                }}
-                className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600"
-              >
-                Back to Sign In
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-center">
-                {isLogin ? 'Welcome Back' : 'Create Account'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {!isLogin && (
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                    <Input
-                      type="text"
-                      placeholder="Full Name"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="pl-10"
-                      required={!isLogin}
-                    />
-                  </div>
-                )}
-                
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                  <Input
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10"
-                    required
-                  />
-                </div>
-
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                  <Input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 pr-10"
-                    required
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-                  >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-
-                <Button
-                  type="submit"
-                  className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600"
-                  disabled={loading}
-                >
-                  {loading ? 'Please wait...' : (isLogin ? 'Sign In' : 'Create Account')}
-                </Button>
+            </> : !supabase ? <p>Account services are unavailable. Please contact the app administrator.</p> : <>
+              {receipt && <p>{screen === 'confirm'
+                ? <>If <strong>{email}</strong> needs confirmation, open the newest confirmation email and select <strong>Confirm email</strong>. Already have an account? Sign in or reset your password below.</>
+                : <>If an account exists for <strong>{email}</strong>, check your inbox and spam folder for a password reset email.</>}</p>}
+              {error && <p role="alert" className="text-red-700">{error}</p>}
+              {notice && <p role="status" className="text-green-800">{notice}</p>}
+              <form onSubmit={submit} className="space-y-4">
+                {!receipt && <>
+                  {screen === 'signup' && <label className="block">Full name
+                    <Input autoComplete="name" value={name} onChange={e => setName(e.target.value)} disabled={busy} required />
+                  </label>}
+                  <label className="block">Email
+                    <Input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} disabled={busy} required />
+                  </label>
+                  {(screen === 'signup' || screen === 'login') && <div>
+                    <label className="block">Password
+                      <Input type={visible ? 'text' : 'password'} autoComplete={screen === 'login' ? 'current-password' : 'new-password'}
+                        value={password} minLength={screen === 'signup' ? 6 : undefined} onChange={e => setPassword(e.target.value)} disabled={busy} required />
+                    </label>
+                    <button type="button" className="text-sm text-green-700 mt-1" onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
+                  </div>}
+                </>}
+                {screen !== 'recoveryRequested' && <Button type="submit" disabled={busy} className="w-full">
+                  {busy ? 'Please wait…' : screen === 'forgot' ? 'Send reset email' : screen === 'confirm' ? 'Resend confirmation' : titles[screen]}
+                </Button>}
               </form>
-
-              <div className="mt-6 text-center">
-                <p className="text-gray-600">
-                  {isLogin ? "Don't have an account?" : "Already have an account?"}
-                </p>
-                <button
-                  onClick={() => setIsLogin(!isLogin)}
-                  className="text-green-600 hover:text-green-700 font-medium"
-                >
-                  {isLogin ? 'Sign up here' : 'Sign in here'}
-                </button>
+              <div className="flex flex-wrap justify-center">
+                {screen !== 'login' && action('Back to sign in', 'login')}
+                {screen === 'login' && action('Create an account', 'signup')}
+                {['confirm', 'login', 'signup'].includes(screen) && action('Forgot password?', 'forgot')}
+                {screen === 'confirm' && action('Use another email', 'signup')}
+                {screen === 'recoveryRequested' && action('Request another reset email', 'forgot')}
               </div>
-            </CardContent>
-          </Card>
-        )}
+            </>}
+          </CardContent>
+        </Card>
       </div>
-    </div>
+    </main>
   );
-};
-
-export default Auth;
+}

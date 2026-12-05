@@ -14,6 +14,7 @@ const MobileProgress = lazy(() => import('./pages/MobileProgress'));
 const EnhancedProgress = lazy(() => import('./pages/EnhancedProgress'));
 const EnhancedAICoach = lazy(() => import('./pages/EnhancedAICoach'));
 const EmailVerification = lazy(() => import('./pages/EmailVerification'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const queryClient = new QueryClient();
@@ -36,6 +37,7 @@ const App = () => (
               <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/verify" element={<EmailVerification />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/children" element={<ProtectedRoute><Children /></ProtectedRoute>} />
               <Route path="/meals" element={<ProtectedRoute><Meals /></ProtectedRoute>} />
               <Route path="/progress" element={<ProtectedRoute><MobileProgress /></ProtectedRoute>} />

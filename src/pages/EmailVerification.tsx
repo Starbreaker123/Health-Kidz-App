@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { authMessage } from '@/services/authMessages';
 
 const EmailVerification = () => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
-  const [tokenHash, setTokenHash] = useState(() => new URLSearchParams(window.location.search).get('token_hash'));
+  const [tokenHash, setTokenHash] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get('token_hash') || new URLSearchParams(window.location.search).get('token_hash'));
   const [confirming, setConfirming] = useState(false);
   const [confirmationError, setConfirmationError] = useState(false);
+  const [requestError, setRequestError] = useState('');
   const requestPending = useRef(false);
   useEffect(() => {
     if (!tokenHash) return;
     const url = new URL(window.location.href);
     url.searchParams.delete('token_hash');
     url.searchParams.delete('type');
+    url.hash = new URLSearchParams({ token_hash: tokenHash }).toString();
     window.history.replaceState(window.history.state, '', url);
   }, [tokenHash]);
 
@@ -25,15 +29,18 @@ const EmailVerification = () => {
     if (!supabase || !tokenHash || requestPending.current) return;
     requestPending.current = true;
     setConfirming(true);
+    setRequestError('');
     try {
       const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
       if (error) {
-        setConfirmationError(true);
+        if (error.code === 'otp_expired' || error.status === 403) setConfirmationError(true);
+        else setRequestError(authMessage(error));
       } else {
+        window.history.replaceState(window.history.state, '', window.location.pathname);
         setTokenHash(null);
       }
     } catch {
-      setConfirmationError(true);
+      setRequestError('Check your connection and try confirming again.');
     } finally {
       requestPending.current = false;
       setConfirming(false);
@@ -64,6 +71,7 @@ const EmailVerification = () => {
           <CardHeader><CardTitle className="text-center">Confirm Your Email</CardTitle></CardHeader>
           <CardContent className="text-center space-y-4">
             <p>Click below to confirm your email address and sign in to HealthKidz.</p>
+            {requestError && <p role="alert">{requestError}</p>}
             <Button className="w-full" disabled={confirming || !supabase} onClick={confirmEmail}>
               {confirming ? 'Confirming…' : 'Confirm email'}
             </Button>
@@ -73,7 +81,7 @@ const EmailVerification = () => {
     );
   }
 
-  if (!verified || confirmationError) {
+  if (!verified || verificationError) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
@@ -97,6 +105,7 @@ const EmailVerification = () => {
             >
               Go to Login
             </Button>
+            <Link className="block text-green-700 underline" to="/auth?mode=resend">Request another confirmation email</Link>
           </CardContent>
         </Card>
       </div>
