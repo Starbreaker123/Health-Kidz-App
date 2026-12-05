@@ -7,8 +7,12 @@ import { useAuth } from '@/contexts/AuthContext';
 const EmailVerification = () => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const verified = Boolean(user?.email_confirmed_at);
   const verificationError = [window.location.search, window.location.hash.slice(1)]
-    .some(value => new URLSearchParams(value).has('error'));
+    .some(value => {
+      const params = new URLSearchParams(value);
+      return Boolean(params.get('error') || params.get('error_code'));
+    });
 
   if (loading) {
     return (
@@ -21,21 +25,22 @@ const EmailVerification = () => {
     );
   }
 
-  if (verificationError || !user?.email_confirmed_at) {
+  if (!verified) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle className="text-center text-red-600">Verification Error</CardTitle>
+            <CardTitle className={`text-center ${verificationError ? 'text-red-600' : 'text-gray-900'}`}>
+              {verificationError ? 'Unable to Use This Link' : 'Finish Signing In'}
+            </CardTitle>
           </CardHeader>
           <CardContent className="text-center space-y-4">
-            <div className="bg-red-50 p-4 rounded-lg">
-              <Mail className="w-12 h-12 text-red-500 mx-auto mb-3" />
-              <h3 className="font-semibold text-red-800 mb-2">
-                Verification Link Invalid
-              </h3>
-              <p className="text-red-700 text-sm">
-                The verification link appears to be invalid or has expired.
+            <div className={`${verificationError ? 'bg-red-50' : 'bg-blue-50'} p-4 rounded-lg`}>
+              <Mail className={`w-12 h-12 ${verificationError ? 'text-red-500' : 'text-blue-500'} mx-auto mb-3`} />
+              <p className="text-gray-700 text-sm">
+                {verificationError
+                  ? 'This link could not sign you in. It may have expired or already been used. If you already confirmed your email, sign in with your email and password.'
+                  : 'Sign in with your email and password to continue. If you opened your confirmation email in another browser or on another device, your account can be confirmed without signing in here.'}
               </p>
             </div>
             <Button
