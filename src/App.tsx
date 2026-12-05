@@ -33,7 +33,7 @@ const App = () => (
             </div>
           }>
             <Routes>
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/verify" element={<EmailVerification />} />
               <Route path="/children" element={<ProtectedRoute><Children /></ProtectedRoute>} />

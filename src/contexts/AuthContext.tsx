@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
+import { AuthError } from '@supabase/supabase-js';
 import { isLocalWorkspace, supabase } from '@/integrations/supabase/client';
 
 type AppUser = Pick<User, 'id' | 'created_at' | 'email' | 'email_confirmed_at'>;
@@ -17,8 +18,9 @@ function useAuthState() {
   useEffect(() => {
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setUser(next?.user ?? null);
+      const confirmedSession = next?.user.email_confirmed_at ? next : null;
+      setSession(confirmedSession);
+      setUser(confirmedSession?.user ?? null);
       setLoading(false);
     });
     return () => subscription.unsubscribe();
@@ -42,14 +44,31 @@ function useAuthState() {
     }
   }
 
-  const signIn = (email: string, password: string) => supabase.auth.signInWithPassword({ email, password });
-  const signUp = (email: string, password: string, fullName: string) => supabase.auth.signUp({
-    email, password,
-    options: {
-      emailRedirectTo: new URL('/verify', import.meta.env.VITE_APP_URL || window.location.origin).href,
-      data: { full_name: fullName },
-    },
-  });
+  const signIn = async (email: string, password: string) => {
+    const result = await supabase.auth.signInWithPassword({ email, password });
+    if (!result.error && !result.data.user?.email_confirmed_at) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return {
+        data: { user: null, session: null },
+        error: new AuthError('Confirm your email before signing in.', 403, 'email_not_confirmed'),
+      };
+    }
+    return result;
+  };
+  const signUp = async (email: string, password: string, fullName: string) => {
+    const result = await supabase.auth.signUp({
+      email, password,
+      options: {
+        emailRedirectTo: new URL('/verify', import.meta.env.VITE_APP_URL || window.location.origin).href,
+        data: { full_name: fullName },
+      },
+    });
+    if (result.data.session && !result.data.user?.email_confirmed_at) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return { ...result, data: { user: result.data.user, session: null } };
+    }
+    return result;
+  };
   return { user, session, loading, openLocalWorkspace, signOut, signIn, signUp };
 }
 
